@@ -1477,6 +1477,57 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/v1/evals/accuracy": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Dashboard */
+    get: operations["dashboard_api_v1_evals_accuracy_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/evals/accuracy/run": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Start Run */
+    post: operations["start_run_api_v1_evals_accuracy_run_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/evals/accuracy/runs/{run_id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Run */
+    get: operations["get_run_api_v1_evals_accuracy_runs__run_id__get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -3339,6 +3390,120 @@ export interface components {
       input?: unknown
       /** Context */
       ctx?: Record<string, never>
+    }
+    /** AccuracyCase */
+    AccuracyCase: {
+      /** Id */
+      id: string
+      /** Question */
+      question: string
+      /** Passed */
+      passed: boolean
+      /** Reference Answer */
+      reference_answer: string
+      /** Source */
+      source: string
+      /** History */
+      history?: {
+        [key: string]: string
+      }[]
+      /** Judge Criteria */
+      judge_criteria?: string | null
+      /** Answer */
+      answer?: string | null
+      /** Judge Score */
+      judge_score?: number | null
+      /** Judge Reasoning */
+      judge_reasoning?: string | null
+      /** Error */
+      error?: string | null
+    }
+    /** AccuracyDashboard */
+    AccuracyDashboard: {
+      dataset: components["schemas"]["AccuracyDataset"] | null
+      /** Active Id */
+      active_id?: string | null
+      /** Monthly */
+      monthly?: components["schemas"]["AccuracyMonth"][]
+      /** Runs */
+      runs?: components["schemas"]["AccuracyRunSummary"][]
+      /**
+       * Has More
+       * @default false
+       */
+      has_more: boolean
+    }
+    /** AccuracyDataset */
+    AccuracyDataset: {
+      /** Sha256 */
+      sha256: string
+      /** Total */
+      total: number
+    }
+    /** AccuracyMonth */
+    AccuracyMonth: {
+      /** Month */
+      month: string
+      run: components["schemas"]["AccuracyRunSummary"]
+    }
+    /** AccuracyRunDetails */
+    AccuracyRunDetails: {
+      /** Id */
+      id: string
+      /** Dataset Sha256 */
+      dataset_sha256: string
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string
+      /** Finished At */
+      finished_at: string | null
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed"
+      /** Passed */
+      passed: number | null
+      /** Total */
+      total: number | null
+      /** Pass Rate */
+      pass_rate: number | null
+      /** Error */
+      error: string | null
+      /** Results */
+      results: components["schemas"]["AccuracyCase"][]
+    }
+    /** AccuracyRunSummary */
+    AccuracyRunSummary: {
+      /** Id */
+      id: string
+      /** Dataset Sha256 */
+      dataset_sha256: string
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string
+      /** Finished At */
+      finished_at: string | null
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed"
+      /** Passed */
+      passed: number | null
+      /** Total */
+      total: number | null
+      /** Pass Rate */
+      pass_rate: number | null
+    }
+    /** AccuracyStart */
+    AccuracyStart: {
+      /** Id */
+      id: string
     }
   }
   responses: never
@@ -6089,6 +6254,89 @@ export interface operations {
           "application/json": {
             [key: string]: string
           }
+        }
+      }
+    }
+  }
+  dashboard_api_v1_evals_accuracy_get: {
+    parameters: {
+      query?: {
+        offset?: number
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyDashboard"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  start_run_api_v1_evals_accuracy_run_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyStart"]
+        }
+      }
+    }
+  }
+  get_run_api_v1_evals_accuracy_runs__run_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyRunDetails"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
         }
       }
     }
