@@ -22,7 +22,7 @@ for (const width of [390, 1440]) {
       await expect(image).toHaveAttribute("src", iconUrl!)
       expect(await image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
     }
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("О поступлении.")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Чат-бот для абитуриентов")
     await expect(page.getByLabel("Пример ответа помощника")).toBeVisible()
     await expect(page.getByRole("link", { name: /Попробовать для своего вуза/ })).toHaveAttribute("href", "#contact")
     await page.getByText("Это только для НГУ?", { exact: true }).click()
@@ -42,6 +42,13 @@ test("landing and its icon remain available with JavaScript disabled", async ({ 
   const page = await context.newPage()
   await page.goto("/project-site/index.html")
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  for (const section of ["Программы и баллы", "Обратная связь", "Оформление", "Материалы"]) {
+    await page.locator(".panel label").filter({ hasText: section }).click()
+    await expect(page.getByRole("radio", { name: section })).toBeChecked()
+    const preview = page.locator(".preview:visible img")
+    await expect(preview).toHaveCount(1)
+    expect(await preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  }
   const icon = await page.request.get("/project-site/icon.svg")
   expect(icon.status()).toBe(200)
   expect(icon.headers()["content-type"]).toContain("image/svg+xml")
