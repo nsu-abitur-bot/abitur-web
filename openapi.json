@@ -841,7 +841,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FaqListResponse"
+                  "$ref": "#/components/schemas/FaqUploadResponse"
                 }
               }
             }
@@ -2308,7 +2308,7 @@
           "Message Logs"
         ],
         "summary": "Получить самые популярные вопросы",
-        "description": "Получает самые часто задаваемые вопросы пользователей.\n\n- **limit**: максимальное количество возвращаемых кластеров вопросов\n- **raw_limit**: сколько исходных формулировок взять для кластеризации\n- **similarity_threshold**: порог семантической близости формулировок",
+        "description": "Получает самые часто задаваемые вопросы пользователей.\n\nЧитает подготовленный фоновым обработчиком снимок. `pending` означает,\nчто снимок ещё не подготовлен; GET не вызывает модели и кластеризацию.\nНовые комбинации параметров подхватывает следующий фоновый обход.\n\n- **limit**: максимальное количество возвращаемых кластеров вопросов\n- **raw_limit**: сколько исходных формулировок взять для кластеризации\n- **similarity_threshold**: порог семантической близости формулировок",
         "operationId": "get_popular_questions_api_v1_logs_popular_get",
         "security": [
           {
@@ -2854,6 +2854,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FeedbackReportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/gaps": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Отчёт о пробелах: темы, популярное, неотвеченное, качество",
+        "description": "Собирается из логов и оценок без вызовов моделей (#262).\n\nРазделы: распределение тем, топ вопросов, очередь неотвеченных (#\n442), сводка качества ответов (#444) и вопросы с негативной оценкой.",
+        "operationId": "get_gap_report_api_v1_reports_gaps_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "description": "Период отчёта в днях",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Период отчёта в днях"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "description": "Размер каждого топа",
+              "default": 10,
+              "title": "Limit"
+            },
+            "description": "Размер каждого топа"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GapReportResponse"
                 }
               }
             }
@@ -3741,6 +3808,33 @@
         ]
       }
     },
+    "/api/v1/stats/parsing": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Get Parsing Stats",
+        "description": "Получить статистику парсинга рейтинговых списков.",
+        "operationId": "get_parsing_stats_api_v1_stats_parsing_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParsingStatsResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/stats/topics": {
       "get": {
         "tags": [
@@ -4451,6 +4545,141 @@
                   },
                   "type": "object",
                   "title": "Response Get University Profile Api V1 University Profile Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evals/accuracy": {
+      "get": {
+        "tags": [
+          "Evaluations"
+        ],
+        "summary": "Dashboard",
+        "operationId": "dashboard_api_v1_evals_accuracy_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccuracyDashboard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evals/accuracy/run": {
+      "post": {
+        "tags": [
+          "Evaluations"
+        ],
+        "summary": "Start Run",
+        "operationId": "start_run_api_v1_evals_accuracy_run_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccuracyStart"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/evals/accuracy/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Evaluations"
+        ],
+        "summary": "Get Run",
+        "operationId": "get_run_api_v1_evals_accuracy_runs__run_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccuracyRunDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -5487,6 +5716,29 @@
         ],
         "title": "DebugSource"
       },
+      "DislikedQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "negative": {
+            "type": "integer",
+            "title": "Negative"
+          },
+          "rated": {
+            "type": "integer",
+            "title": "Rated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "negative",
+          "rated"
+        ],
+        "title": "DislikedQuestion"
+      },
       "DocumentCheckRequest": {
         "properties": {
           "document_ids": {
@@ -6096,6 +6348,35 @@
         "title": "FaqSettingsUpdate",
         "description": "Обновление настроек FAQ-матчера."
       },
+      "FaqUploadResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FaqItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Список вопросов-ответов"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created",
+            "description": "Сколько записей создано"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated",
+            "description": "Сколько записей обновлено при повторной загрузке"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "created",
+          "updated"
+        ],
+        "title": "FaqUploadResponse"
+      },
       "FeedbackReportListItem": {
         "properties": {
           "id": {
@@ -6315,6 +6596,61 @@
           "status"
         ],
         "title": "FeedbackReportStatusUpdate"
+      },
+      "GapReportResponse": {
+        "properties": {
+          "period_days": {
+            "type": "integer",
+            "title": "Period Days"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTopic"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "popular": {
+            "items": {
+              "$ref": "#/components/schemas/ReportQuestion"
+            },
+            "type": "array",
+            "title": "Popular"
+          },
+          "unanswered": {
+            "items": {
+              "$ref": "#/components/schemas/ReportQuestion"
+            },
+            "type": "array",
+            "title": "Unanswered"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/ReportQuality"
+          },
+          "disliked": {
+            "items": {
+              "$ref": "#/components/schemas/DislikedQuestion"
+            },
+            "type": "array",
+            "title": "Disliked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_days",
+          "generated_at",
+          "topics",
+          "popular",
+          "unanswered",
+          "quality",
+          "disliked"
+        ],
+        "title": "GapReportResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -6774,6 +7110,28 @@
           "documents"
         ],
         "title": "ParsedPageResult"
+      },
+      "ParsingStatsResponse": {
+        "properties": {
+          "last_parsed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Parsed At"
+          },
+          "total_lists": {
+            "type": "integer",
+            "title": "Total Lists",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ParsingStatsResponse"
       },
       "PopularQuestion": {
         "properties": {
@@ -7684,6 +8042,99 @@
         ],
         "title": "RegisterRequest"
       },
+      "ReportQuality": {
+        "properties": {
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "no_answer": {
+            "type": "integer",
+            "title": "No Answer"
+          },
+          "no_answer_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Answer Share"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "error_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions",
+          "answers",
+          "no_answer",
+          "errors"
+        ],
+        "title": "ReportQuality"
+      },
+      "ReportQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Variants"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "count"
+        ],
+        "title": "ReportQuestion"
+      },
+      "ReportTopic": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "count"
+        ],
+        "title": "ReportTopic"
+      },
       "RequestCountBucket": {
         "properties": {
           "period": {
@@ -8285,6 +8736,387 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "AccuracyCase": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "reference_answer": {
+            "type": "string",
+            "title": "Reference Answer"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "history": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "judge_criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Criteria"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "judge_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Score"
+          },
+          "judge_reasoning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Reasoning"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "passed",
+          "reference_answer",
+          "source"
+        ],
+        "title": "AccuracyCase"
+      },
+      "AccuracyDashboard": {
+        "properties": {
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccuracyDataset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Id"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/AccuracyMonth"
+            },
+            "type": "array",
+            "title": "Monthly"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AccuracyRunSummary"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset"
+        ],
+        "title": "AccuracyDashboard"
+      },
+      "AccuracyDataset": {
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sha256",
+          "total"
+        ],
+        "title": "AccuracyDataset"
+      },
+      "AccuracyMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "run": {
+            "$ref": "#/components/schemas/AccuracyRunSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "run"
+        ],
+        "title": "AccuracyMonth"
+      },
+      "AccuracyRunDetails": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "dataset_sha256": {
+            "type": "string",
+            "title": "Dataset Sha256"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AccuracyCase"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_sha256",
+          "started_at",
+          "finished_at",
+          "status",
+          "passed",
+          "total",
+          "pass_rate",
+          "error",
+          "results"
+        ],
+        "title": "AccuracyRunDetails"
+      },
+      "AccuracyRunSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "dataset_sha256": {
+            "type": "string",
+            "title": "Dataset Sha256"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "completed",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset_sha256",
+          "started_at",
+          "finished_at",
+          "status",
+          "passed",
+          "total",
+          "pass_rate"
+        ],
+        "title": "AccuracyRunSummary"
+      },
+      "AccuracyStart": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "AccuracyStart"
       }
     },
     "securitySchemes": {

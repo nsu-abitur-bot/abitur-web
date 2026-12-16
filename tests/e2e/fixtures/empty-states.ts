@@ -27,6 +27,7 @@ export async function emptyFixture(context: BrowserContext, theme = "light") {
     "/api/v1/settings/crag": { enabled: true, relevance_threshold: 0.5, min_chunks: 2, allow_refine: true, use_faculty_table: true, max_graded_chunks: 12 },
     "/api/v1/settings/faq": { similarity_threshold: 0.95 },
     "/api/v1/settings/rate-limit": { system_requests_per_day: 10000, user_requests_per_day: 100 },
+    "/api/v1/evals/accuracy": { dataset: null, monthly: [], runs: [], has_more: false },
     "/api/v1/evals/status": { is_running: false, last_result: null },
     "/api/v1/system-logs/files": [],
     "/api/v1/system-logs/": [],
@@ -35,6 +36,8 @@ export async function emptyFixture(context: BrowserContext, theme = "light") {
     "/api/v1/users/count-stats": {},
     "/api/v1/logs/popular": { questions: [] },
     "/api/v1/stats/topics": [],
+    "/api/v1/stats/parsing": { last_parsed_at: null, total_lists: 0 },
+    "/api/v1/reports/gaps": { period_days: 30, generated_at: "2026-01-01T00:00:00Z", topics: [], popular: [], unanswered: [], quality: { questions: 0, answers: 0, no_answer: 0, no_answer_share: null, errors: 0, error_share: null }, disliked: [] },
   }
   await context.addCookies([{ name: "abitur-token", value: "e2e-session", domain: "127.0.0.1", path: "/" }])
   await context.addInitScript(theme => localStorage.setItem("nuxt-color-mode", theme), theme)

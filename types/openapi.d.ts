@@ -713,6 +713,10 @@ export interface paths {
      * Получить самые популярные вопросы
      * @description Получает самые часто задаваемые вопросы пользователей.
      *
+     *     Читает подготовленный фоновым обработчиком снимок. `pending` означает,
+     *     что снимок ещё не подготовлен; GET не вызывает модели и кластеризацию.
+     *     Новые комбинации параметров подхватывает следующий фоновый обход.
+     *
      *     - **limit**: максимальное количество возвращаемых кластеров вопросов
      *     - **raw_limit**: сколько исходных формулировок взять для кластеризации
      *     - **similarity_threshold**: порог семантической близости формулировок
@@ -847,6 +851,29 @@ export interface paths {
     head?: never
     /** Обновить статус обращения */
     patch: operations["update_feedback_report_status_api_v1_feedback__report_id__patch"]
+    trace?: never
+  }
+  "/api/v1/reports/gaps": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Отчёт о пробелах: темы, популярное, неотвеченное, качество
+     * @description Собирается из логов и оценок без вызовов моделей (#262).
+     *
+     *     Разделы: распределение тем, топ вопросов, очередь неотвеченных (#
+     *     442), сводка качества ответов (#444) и вопросы с негативной оценкой.
+     */
+    get: operations["get_gap_report_api_v1_reports_gaps_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   "/api/v1/rag/upload": {
@@ -1198,6 +1225,26 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/api/v1/stats/parsing": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Get Parsing Stats
+     * @description Получить статистику парсинга рейтинговых списков.
+     */
+    get: operations["get_parsing_stats_api_v1_stats_parsing_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/api/v1/stats/topics": {
     parameters: {
       query?: never
@@ -1422,6 +1469,57 @@ export interface paths {
      * @description Public capability gate for the university-specific rating page.
      */
     get: operations["get_university_profile_api_v1_university_profile_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/evals/accuracy": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Dashboard */
+    get: operations["dashboard_api_v1_evals_accuracy_get"]
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/evals/accuracy/run": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** Start Run */
+    post: operations["start_run_api_v1_evals_accuracy_run_post"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/evals/accuracy/runs/{run_id}": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** Get Run */
+    get: operations["get_run_api_v1_evals_accuracy_runs__run_id__get"]
     put?: never
     post?: never
     delete?: never
@@ -1933,6 +2031,15 @@ export interface components {
        */
       snippet: string
     }
+    /** DislikedQuestion */
+    DislikedQuestion: {
+      /** Question */
+      question: string
+      /** Negative */
+      negative: number
+      /** Rated */
+      rated: number
+    }
     /** DocumentCheckRequest */
     DocumentCheckRequest: {
       /**
@@ -2243,6 +2350,24 @@ export interface components {
       /** Similarity Threshold */
       similarity_threshold: number
     }
+    /** FaqUploadResponse */
+    FaqUploadResponse: {
+      /**
+       * Items
+       * @description Список вопросов-ответов
+       */
+      items: components["schemas"]["FaqItem"][]
+      /**
+       * Created
+       * @description Сколько записей создано
+       */
+      created: number
+      /**
+       * Updated
+       * @description Сколько записей обновлено при повторной загрузке
+       */
+      updated: number
+    }
     /** FeedbackReportListItem */
     FeedbackReportListItem: {
       /** Id */
@@ -2317,6 +2442,25 @@ export interface components {
        * @enum {string}
        */
       status: "open" | "reviewed" | "ignored"
+    }
+    /** GapReportResponse */
+    GapReportResponse: {
+      /** Period Days */
+      period_days: number
+      /**
+       * Generated At
+       * Format: date-time
+       */
+      generated_at: string
+      /** Topics */
+      topics: components["schemas"]["ReportTopic"][]
+      /** Popular */
+      popular: components["schemas"]["ReportQuestion"][]
+      /** Unanswered */
+      unanswered: components["schemas"]["ReportQuestion"][]
+      quality: components["schemas"]["ReportQuality"]
+      /** Disliked */
+      disliked: components["schemas"]["DislikedQuestion"][]
     }
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -2504,6 +2648,16 @@ export interface components {
        * @description Список найденных PDF-документов
        */
       documents: components["schemas"]["ParsedDocument"][]
+    }
+    /** ParsingStatsResponse */
+    ParsingStatsResponse: {
+      /** Last Parsed At */
+      last_parsed_at?: string | null
+      /**
+       * Total Lists
+       * @default 0
+       */
+      total_lists: number
     }
     /** PopularQuestion */
     PopularQuestion: {
@@ -2922,6 +3076,37 @@ export interface components {
       /** Invite Code */
       invite_code?: string | null
     }
+    /** ReportQuality */
+    ReportQuality: {
+      /** Questions */
+      questions: number
+      /** Answers */
+      answers: number
+      /** No Answer */
+      no_answer: number
+      /** No Answer Share */
+      no_answer_share?: number | null
+      /** Errors */
+      errors: number
+      /** Error Share */
+      error_share?: number | null
+    }
+    /** ReportQuestion */
+    ReportQuestion: {
+      /** Question */
+      question: string
+      /** Count */
+      count: number
+      /** Variants */
+      variants?: string[]
+    }
+    /** ReportTopic */
+    ReportTopic: {
+      /** Topic */
+      topic: string
+      /** Count */
+      count: number
+    }
     /**
      * RequestCountBucket
      * @description Элемент статистики по количеству запросов.
@@ -3205,6 +3390,120 @@ export interface components {
       input?: unknown
       /** Context */
       ctx?: Record<string, never>
+    }
+    /** AccuracyCase */
+    AccuracyCase: {
+      /** Id */
+      id: string
+      /** Question */
+      question: string
+      /** Passed */
+      passed: boolean
+      /** Reference Answer */
+      reference_answer: string
+      /** Source */
+      source: string
+      /** History */
+      history?: {
+        [key: string]: string
+      }[]
+      /** Judge Criteria */
+      judge_criteria?: string | null
+      /** Answer */
+      answer?: string | null
+      /** Judge Score */
+      judge_score?: number | null
+      /** Judge Reasoning */
+      judge_reasoning?: string | null
+      /** Error */
+      error?: string | null
+    }
+    /** AccuracyDashboard */
+    AccuracyDashboard: {
+      dataset: components["schemas"]["AccuracyDataset"] | null
+      /** Active Id */
+      active_id?: string | null
+      /** Monthly */
+      monthly?: components["schemas"]["AccuracyMonth"][]
+      /** Runs */
+      runs?: components["schemas"]["AccuracyRunSummary"][]
+      /**
+       * Has More
+       * @default false
+       */
+      has_more: boolean
+    }
+    /** AccuracyDataset */
+    AccuracyDataset: {
+      /** Sha256 */
+      sha256: string
+      /** Total */
+      total: number
+    }
+    /** AccuracyMonth */
+    AccuracyMonth: {
+      /** Month */
+      month: string
+      run: components["schemas"]["AccuracyRunSummary"]
+    }
+    /** AccuracyRunDetails */
+    AccuracyRunDetails: {
+      /** Id */
+      id: string
+      /** Dataset Sha256 */
+      dataset_sha256: string
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string
+      /** Finished At */
+      finished_at: string | null
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed"
+      /** Passed */
+      passed: number | null
+      /** Total */
+      total: number | null
+      /** Pass Rate */
+      pass_rate: number | null
+      /** Error */
+      error: string | null
+      /** Results */
+      results: components["schemas"]["AccuracyCase"][]
+    }
+    /** AccuracyRunSummary */
+    AccuracyRunSummary: {
+      /** Id */
+      id: string
+      /** Dataset Sha256 */
+      dataset_sha256: string
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string
+      /** Finished At */
+      finished_at: string | null
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "running" | "completed" | "failed"
+      /** Passed */
+      passed: number | null
+      /** Total */
+      total: number | null
+      /** Pass Rate */
+      pass_rate: number | null
+    }
+    /** AccuracyStart */
+    AccuracyStart: {
+      /** Id */
+      id: string
     }
   }
   responses: never
@@ -3834,7 +4133,7 @@ export interface operations {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["FaqListResponse"]
+          "application/json": components["schemas"]["FaqUploadResponse"]
         }
       }
       /** @description Validation Error */
@@ -4931,6 +5230,40 @@ export interface operations {
       }
     }
   }
+  get_gap_report_api_v1_reports_gaps_get: {
+    parameters: {
+      query?: {
+        /** @description Период отчёта в днях */
+        days?: number
+        /** @description Размер каждого топа */
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["GapReportResponse"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
   upload_documents_to_rag_api_v1_rag_upload_post: {
     parameters: {
       query?: never
@@ -5497,6 +5830,26 @@ export interface operations {
       }
     }
   }
+  get_parsing_stats_api_v1_stats_parsing_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ParsingStatsResponse"]
+        }
+      }
+    }
+  }
   get_topic_stats_api_v1_stats_topics_get: {
     parameters: {
       query?: never
@@ -5901,6 +6254,89 @@ export interface operations {
           "application/json": {
             [key: string]: string
           }
+        }
+      }
+    }
+  }
+  dashboard_api_v1_evals_accuracy_get: {
+    parameters: {
+      query?: {
+        offset?: number
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyDashboard"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
+        }
+      }
+    }
+  }
+  start_run_api_v1_evals_accuracy_run_post: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyStart"]
+        }
+      }
+    }
+  }
+  get_run_api_v1_evals_accuracy_runs__run_id__get: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        run_id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["AccuracyRunDetails"]
+        }
+      }
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"]
         }
       }
     }

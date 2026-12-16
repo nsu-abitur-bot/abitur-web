@@ -77,14 +77,16 @@ onUnmounted(() => {
 </script>
 
 <template lang="pug">
-ui-page(title="Тестирование" description="Автоматическая оценка ответов бота на наборе проверочных вопросов.")
-  template(#actions)
-    u-button(color="neutral" variant="outline" :loading="status === 'pending'" @click="refreshManually") Обновить статус
-    u-button(icon="i-lucide-play" :loading="isStarting" :disabled="isRunning || awaitingStart || !!error || !!runError || status === 'pending'" @click="run") Запустить оценку
+ui-page(title="Тестирование" description="Замеры точности и техническая проверка ответов бота.")
+  answer-accuracy
 
   u-alert(v-if="error" color="error" title="Не удалось получить статус" description="Состояние оценки неизвестно. Обновите статус перед запуском." role="alert")
   u-alert(v-if="runError || data?.error" color="error" title="Ошибка оценки" :description="runError || data?.error || ''")
-  ui-box(title="Состояние")
+  ui-box(title="Техническая оценка")
+    template(#right)
+      div(class="flex flex-wrap gap-2")
+        u-button(color="neutral" variant="outline" :loading="status === 'pending'" @click="refreshManually") Обновить статус
+        u-button(icon="i-lucide-play" :loading="isStarting" :disabled="isRunning || awaitingStart || !!error || !!runError || status === 'pending'" @click="run") Запустить оценку
     div(class="admin-toolbar" aria-live="polite")
       u-icon(v-if="isRunning || awaitingStart" name="i-lucide-loader-circle" class="animate-spin")
       span(v-if="error") Неизвестно
