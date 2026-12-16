@@ -22,7 +22,7 @@ for (const width of [390, 1440]) {
       await expect(image).toHaveAttribute("src", iconUrl!)
       expect(await image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
     }
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Чат-бот для абитуриентов")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Цифровой консультант вашего университета")
     await expect(page.getByLabel("Пример ответа помощника")).toBeVisible()
     await expect(page.getByRole("link", { name: /Попробовать для своего вуза/ })).toHaveAttribute("href", "#contact")
     await page.getByText("Это только для НГУ?", { exact: true }).click()
