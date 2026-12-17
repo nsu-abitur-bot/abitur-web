@@ -44,7 +44,7 @@
   min-height: 100dvh;
   background: var(--admin-canvas);
   color: var(--admin-ink);
-  font: 13px/1.5 system-ui, sans-serif;
+  font: 14px/1.5 system-ui, sans-serif;
 }
 
 .admin-masthead {
@@ -58,17 +58,20 @@
   backdrop-filter: blur(12px);
 }
 
+.admin-masthead-card {
+  background: var(--admin-panel);
+  border: 1px solid var(--admin-rule);
+  border-radius: 18px;
+  box-shadow: var(--admin-highlight), var(--admin-shadow);
+  padding: 14px 18px;
+}
+
 .admin-masthead-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-  padding: 8px 14px;
-  background: var(--admin-panel);
-  border: 1px solid var(--admin-rule);
-  border-radius: 16px;
-  box-shadow: var(--admin-highlight), var(--admin-shadow);
+  gap: 12px;
+  min-height: 38px;
 }
 
 .admin-brand {
@@ -135,31 +138,71 @@
 .admin-group-pill {
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
+  padding: 7px 13px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 500;
   color: var(--admin-muted);
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
-.admin-group-pill:hover {
-  background: color-mix(in srgb, var(--admin-primary) 8%, transparent);
+.admin-group-pill:not(.is-active):hover {
+  background: var(--admin-canvas);
   color: var(--admin-ink);
 }
 
 .admin-group-pill.is-active {
-  background: var(--admin-selection);
-  color: var(--admin-primary);
+  background: var(--admin-primary);
+  color: #fff;
   font-weight: 600;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--admin-primary) 45%, transparent);
+}
+
+.dark .admin-group-pill.is-active {
+  background: var(--ui-color-primary-600);
+  color: #fff;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--ui-color-primary-600) 45%, transparent);
 }
 
 .admin-masthead-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+@keyframes admin-live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--admin-primary) 45%, transparent);
+  }
+
+  60% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+.admin-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--admin-selection);
+  color: var(--admin-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--admin-primary);
+  animation: admin-live-pulse 2.2s infinite;
 }
 
 .admin-masthead-sub {
@@ -167,8 +210,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 10px 4px 12px;
-  border-bottom: 1px solid var(--admin-rule);
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--admin-rule);
 }
 
 .admin-sub-link {
@@ -176,7 +220,7 @@
   align-items: center;
   gap: 7px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--admin-muted);
@@ -185,16 +229,15 @@
 }
 
 .admin-sub-link:hover {
-  background: color-mix(in srgb, var(--admin-primary) 8%, transparent);
+  background: var(--admin-canvas);
   color: var(--admin-ink);
 }
 
 .admin-sub-link[aria-current="page"] {
-  background: var(--admin-panel);
+  background: var(--admin-selection);
   color: var(--admin-primary);
   font-weight: 600;
-  border: 1px solid var(--admin-rule);
-  box-shadow: 0 1px 2px rgb(32 45 24 / 4%);
+  border-radius: 10px;
 }
 
 .admin-sub-link .iconify {
@@ -276,11 +319,11 @@
 
 @keyframes admin-stripes-drift {
   from {
-    transform: translate3d(0, 0, 0);
+    background-position: 0 0;
   }
 
   to {
-    transform: translate3d(-48px, 0, 0);
+    background-position: 32px 0;
   }
 }
 
@@ -320,7 +363,7 @@
 .admin-panel {
   background: var(--admin-panel);
   border: 1px solid var(--admin-rule);
-  border-radius: 16px;
+  border-radius: 18px;
   box-shadow: var(--admin-highlight), var(--admin-shadow);
   padding: 20px;
   min-width: 0;
@@ -339,26 +382,56 @@
 .admin-hero-brand {
   position: relative;
   overflow: hidden;
-  border-radius: 16px;
-  padding: 28px;
+  border-radius: 20px;
+  padding: 24px;
   color: #fff;
   background: linear-gradient(135deg, color-mix(in srgb, var(--ui-color-primary-700, #3b6913) 86%, #14220a) 0%, var(--ui-color-primary-600, #4e851b) 100%);
   border: 1px solid color-mix(in srgb, var(--ui-color-primary-400, #72c81e) 35%, transparent);
-  box-shadow: var(--admin-shadow);
+  box-shadow: 0 12px 30px -6px color-mix(in srgb, var(--ui-color-primary-600, #4e851b) 34%, transparent);
 }
 
 .arch-stripes {
-  position: absolute;
-  inset: -40% -20%;
-  width: calc(100% + 96px);
   pointer-events: none;
-  opacity: 0.16;
-  background: repeating-linear-gradient(
-    -55deg,
-    rgb(255 255 255 / 0%) 0 24px,
-    rgb(255 255 255 / 65%) 24px 30px
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(255 255 255 / 17%) 0 1px,
+    transparent 1px 16px
   );
   animation: admin-stripes-drift 18s linear infinite;
+}
+
+.admin-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.admin-sage-row {
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-rule);
+  border-radius: 16px;
+  transition: background-color 150ms ease, transform 150ms ease, border-color 150ms ease;
+}
+
+.admin-sage-row:hover {
+  transform: translateX(2px);
+  border-color: color-mix(in srgb, var(--admin-primary) 35%, var(--admin-rule));
+}
+
+.admin-pill-warn {
+  background: #fef7e6;
+  color: #946200;
+}
+
+.dark .admin-pill-warn {
+  background: rgb(234 179 8 / 16%);
+  color: #f3c85c;
+}
+
+.admin-pill-brand {
+  background: var(--admin-selection);
+  color: var(--admin-primary);
 }
 
 .admin-toolbar,
@@ -382,7 +455,7 @@
 .admin-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--admin-rule);
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--admin-panel);
   box-shadow: var(--admin-highlight), var(--admin-shadow);
   transition: border-color 180ms ease, box-shadow 200ms ease;
@@ -515,12 +588,17 @@
     border-bottom: 1px solid var(--admin-rule);
   }
 
-  .admin-masthead-top {
-    min-height: 64px;
-    padding: 10px 16px;
+  .admin-masthead-card {
+    padding: 0;
+    background: transparent;
     border: 0;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .admin-masthead-top {
+    min-height: 64px;
+    padding: 10px 16px;
   }
 
   .admin-masthead-groups,
@@ -575,6 +653,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .admin-page > *,
+  .admin-live-dot,
   .arch-stripes {
     animation: none;
   }
@@ -584,8 +663,13 @@
   .admin-mobile-drawer nav a,
   .admin-panel,
   .admin-card-interactive,
+  .admin-sage-row,
   .admin-table-wrap,
   .admin-table tbody tr {
     transition: none;
+  }
+
+  .admin-sage-row:hover {
+    transform: none;
   }
 }

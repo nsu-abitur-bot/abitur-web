@@ -132,34 +132,38 @@ async function logout() {
 
 <template lang="pug">
 header.admin-masthead
-  .admin-masthead-top
-    nuxt-link.admin-brand(to="/" :title="universityTitle" :aria-label="`${universityTitle} — Панель управления`")
-      span.admin-brand-mark(aria-hidden="true" :class="{ 'has-logo': logoUrl && !logoFailed }")
-        img(v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" fetchpriority="high" decoding="sync" @error="logoFailed = true")
-        span(v-else) {{ universityInitial }}
-      span.admin-brand-copy
-        span.admin-brand-name {{ universityName }}
-        small Панель управления
-    .admin-masthead-groups(role="navigation" aria-label="Разделы панели")
-      nuxt-link.admin-group-pill(
-        v-for="group in visibleGroups"
-        :key="group.id"
-        :to="group.firstTo"
-        :class="{ 'is-active': activeGroup?.id === group.id }"
-      ) {{ group.title }}
-    .admin-masthead-actions
-      u-color-mode-button.admin-masthead-action(label="Переключить тему" :square="false")
-      u-button.admin-masthead-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
-    u-button.admin-menu(ref="menuButton" icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Меню" :aria-expanded="open" aria-controls="admin-navigation" @click="open = !open")
-  nav.admin-masthead-sub(v-if="activeGroup" aria-label="Основная навигация")
-    nuxt-link.admin-sub-link(
-      v-for="item in activeGroup.items"
-      :key="item[1]"
-      :to="item[1]"
-      :aria-current="active(item[1]) ? 'page' : undefined"
-    )
-      u-icon(:name="item[2]")
-      span {{ item[0] }}
+  .admin-masthead-card
+    .admin-masthead-top
+      nuxt-link.admin-brand(to="/" :title="universityTitle" :aria-label="`${universityTitle} — Панель управления`")
+        span.admin-brand-mark(aria-hidden="true" :class="{ 'has-logo': logoUrl && !logoFailed }")
+          img(v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" fetchpriority="high" decoding="sync" @error="logoFailed = true")
+          span(v-else) {{ universityInitial }}
+        span.admin-brand-copy
+          span.admin-brand-name {{ universityName }}
+          small Панель управления
+      .admin-masthead-groups(role="navigation" aria-label="Разделы панели")
+        nuxt-link.admin-group-pill(
+          v-for="group in visibleGroups"
+          :key="group.id"
+          :to="group.firstTo"
+          :class="{ 'is-active': activeGroup?.id === group.id }"
+        ) {{ group.title }}
+      .admin-masthead-actions
+        span.admin-live-pill
+          span.admin-live-dot(aria-hidden="true")
+          | TG + MAX
+        u-color-mode-button.admin-masthead-action(label="Переключить тему" :square="false")
+        u-button.admin-masthead-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
+      u-button.admin-menu(ref="menuButton" icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Меню" :aria-expanded="open" aria-controls="admin-navigation" @click="open = !open")
+    nav.admin-masthead-sub(v-if="activeGroup" aria-label="Основная навигация")
+      nuxt-link.admin-sub-link(
+        v-for="item in activeGroup.items"
+        :key="item[1]"
+        :to="item[1]"
+        :aria-current="active(item[1]) ? 'page' : undefined"
+      )
+        u-icon(:name="item[2]")
+        span {{ item[0] }}
 aside#admin-navigation.admin-mobile-drawer(:class="{ 'is-open': open }")
   nav(aria-label="Основная навигация")
     template(v-for="group in visibleGroups" :key="group.id")

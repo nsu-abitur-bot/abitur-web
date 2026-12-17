@@ -62,20 +62,30 @@ const extractCount = (item: TopicStat): number => {
   return 0
 }
 
-const topTopics = computed(() => {
-  const items = (topicsRaw.value ?? [])
+const topicOpacities = [1, 0.78, 0.6, 0.45, 0.32]
+
+const parsedTopics = computed(() =>
+  (topicsRaw.value ?? [])
     .map((item, index) => ({
       id: typeof item.topic_id === "number" ? `topic-${item.topic_id}` : `topic-${index}`,
       label: extractLabel(item, `Тема ${index + 1}`),
       count: extractCount(item),
     }))
     .filter(item => item.count > 0)
-    .toSorted((a, b) => b.count - a.count)
-    .slice(0, 5)
+    .toSorted((a, b) => b.count - a.count),
+)
+
+const totalTopicCount = computed(() => parsedTopics.value.reduce((sum, item) => sum + item.count, 0))
+
+const topTopics = computed(() => {
+  const items = parsedTopics.value.slice(0, 5)
   const max = items[0]?.count ?? 1
-  return items.map(item => ({
+  const total = totalTopicCount.value || 1
+  return items.map((item, index) => ({
     ...item,
+    shareText: `${Math.round((item.count / total) * 100)}% · ${item.count}`,
     widthPercent: Math.max(8, Math.round((item.count / max) * 100)),
+    opacity: topicOpacities[index] ?? 0.32,
   }))
 })
 
@@ -103,77 +113,87 @@ function formatTimestamp(value: string): string {
 
 <template lang="pug">
 ui-page(title="Пульс кампании" description="Оперативная сводка по качеству ответов, обращениям абитуриентов и ключевым темам.")
-  div(class="grid grid-cols-1 lg:grid-cols-12 gap-5")
-    section(class="admin-hero-brand lg:col-span-7 flex flex-col justify-between gap-6")
-      .arch-stripes(aria-hidden="true")
-      div(class="relative z-10 space-y-3")
-        p(class="text-xs font-semibold uppercase tracking-[0.14em] text-white/80") Качество ответов
-        div(class="flex flex-wrap items-baseline gap-4")
-          p(class="text-5xl font-bold tracking-tight tabular-nums") {{ accuracyStatus === 'pending' && !accuracy ? '…' : passRateText }}
-          span(v-if="latestRun?.passed != null && latestRun?.total != null" class="text-sm text-white/90") Пройдено {{ latestRun.passed }} из {{ latestRun.total }} эталонных вопросов
-          span(v-else-if="accuracyError" class="text-sm text-white/85") Не удалось загрузить результаты замера
-          span(v-else-if="accuracyStatus !== 'pending'" class="text-sm text-white/85") Замер точности ещё не проводился
-      div(class="relative z-10 flex flex-wrap gap-3")
-        u-button(to="/rag/inspector" color="neutral" variant="solid" class="bg-white text-neutral-900 hover:bg-white/90") Проверить ответ бота →
-        u-button(to="/testing" variant="outline" class="border-white/40 text-white hover:bg-white/15") Автооценка
-
-    ui-box(title="Требует внимания" class="admin-card-interactive lg:col-span-5 flex flex-col justify-between")
-      template(#right)
-        u-badge(
-          v-if="!feedbackError && !proposalsError"
-          :color="openFeedbackCount + pendingProposalsCount > 0 ? 'warning' : 'success'"
-          variant="subtle"
-        ) {{ openFeedbackCount + pendingProposalsCount > 0 ? `${openFeedbackCount + pendingProposalsCount} в работе` : 'Всё разобрано' }}
-      div(class="space-y-4")
-        div(class="flex items-start justify-between gap-4 rounded-xl border border-default p-3.5")
-          div(class="min-w-0 space-y-1")
-            p(class="text-sm font-semibold") Открытые жалобы
-            p(v-if="feedbackError" class="text-xs text-error") Не удалось загрузить обращения
-            p(v-else-if="feedbackStatus === 'pending' && !feedbackData" class="admin-muted text-xs") Загружаем…
-            p(v-else-if="openFeedbackItems[0]" class="admin-muted text-xs line-clamp-2") {{ openFeedbackItems[0].comment }}
-            p(v-else class="admin-muted text-xs") Неразобранных жалоб нет
-          div(class="shrink-0 text-right space-y-1")
-            p(class="text-2xl font-bold tabular-nums") {{ feedbackError ? '—' : openFeedbackCount }}
-            nuxt-link(to="/feedback" class="block text-xs font-medium text-primary hover:underline") К жалобам →
-
-        div(class="flex items-start justify-between gap-4 rounded-xl border border-default p-3.5")
-          div(class="min-w-0 space-y-1")
-            p(class="text-sm font-semibold") Предложения в базу знаний
-            p(v-if="proposalsError" class="text-xs text-error") Не удалось загрузить предложения
-            p(v-else-if="proposalsStatus === 'pending' && !proposalsData" class="admin-muted text-xs") Загружаем…
-            p(v-else-if="pendingProposals[0]" class="admin-muted text-xs line-clamp-2") {{ pendingProposals[0].title }}
-            p(v-else class="admin-muted text-xs") Новых предложений нет
-          div(class="shrink-0 text-right space-y-1")
-            p(class="text-2xl font-bold tabular-nums") {{ proposalsError ? '—' : pendingProposalsCount }}
-            nuxt-link(to="/rag/proposals" class="block text-xs font-medium text-primary hover:underline") Проверить →
-
-    ui-box(title="Топ-5 тем обращений" class="admin-card-interactive lg:col-span-5")
-      template(#right)
-        nuxt-link(to="/gaps" class="text-xs font-medium text-primary hover:underline") Пробелы →
+  div(class="grid grid-cols-1 lg:grid-cols-12 gap-4")
+    section(class="admin-panel lg:col-span-7 p-6 flex flex-col justify-between space-y-5")
+      div(class="flex items-start justify-between gap-2")
+        div
+          div(class="admin-eyebrow" style="color: var(--admin-primary)") ПУЛЬС НЕДЕЛИ
+          h2(class="text-2xl font-bold tracking-[-0.045em] leading-[1.08] mt-1") О чём спрашивают абитуриенты
+        span(
+          v-if="totalTopicCount > 0"
+          class="text-xs px-2.5 py-1 rounded-full admin-muted tabular-nums shrink-0"
+          style="background: var(--admin-canvas)"
+        ) {{ totalTopicCount }} обращений
       ui-empty-state(v-if="topicsStatus === 'pending' && !topicsRaw" kind="loading" title="Загрузка тем…")
       ui-empty-state(v-else-if="topicsError" kind="error" title="Не удалось загрузить статистику тем")
       ui-empty-state(v-else-if="!topTopics.length" kind="empty" title="Данных по темам пока нет")
-      ul(v-else class="space-y-3.5")
-        li(v-for="topic in topTopics" :key="topic.id" class="space-y-1.5")
-          div(class="flex items-center justify-between gap-3 text-sm")
-            span(class="font-medium truncate") {{ topic.label }}
-            span(class="admin-muted shrink-0 tabular-nums") {{ topic.count }}
-          div(class="h-2 w-full overflow-hidden rounded-full bg-elevated border border-default")
-            div(class="h-full rounded-full bg-primary transition-all" :style="{ width: `${topic.widthPercent}%` }")
+      div(v-else class="space-y-3.5 text-xs")
+        div(v-for="topic in topTopics" :key="topic.id" class="space-y-1.5")
+          div(class="flex items-center justify-between gap-3")
+            span(class="font-semibold truncate") {{ topic.label }}
+            span(class="font-bold tabular-nums shrink-0" style="color: var(--admin-primary)") {{ topic.shareText }}
+          div(class="h-2.5 w-full rounded-full overflow-hidden" style="background: var(--admin-canvas)")
+            div(
+              class="h-full rounded-full transition-all"
+              :style="{ width: `${topic.widthPercent}%`, background: 'var(--admin-primary)', opacity: topic.opacity }"
+            )
+      div(class="pt-3 border-t border-default flex justify-between items-center gap-3 text-xs")
+        span(class="admin-muted") Вопросы без уверенного ответа в базе знаний
+        nuxt-link(to="/gaps" class="font-semibold hover:underline shrink-0" style="color: var(--admin-primary)") Открыть пробелы →
 
-    ui-box(title="Последние диалоги" class="admin-card-interactive lg:col-span-7")
-      template(#right)
-        nuxt-link(to="/messages" class="text-xs font-medium text-primary hover:underline") Все сообщения →
+    section(class="admin-hero-brand lg:col-span-5 flex flex-col justify-between relative overflow-hidden")
+      .arch-stripes(class="absolute inset-y-0 right-0 w-1/3" aria-hidden="true")
+      div(class="relative z-10 space-y-2")
+        div(class="admin-eyebrow text-white/85") АВТООЦЕНКА КАЧЕСТВА
+        p(class="text-4xl font-bold tracking-[-0.045em] leading-[1.08] tabular-nums") {{ accuracyStatus === 'pending' && !accuracy ? '…' : passRateText }}
+        p(v-if="latestRun?.passed != null && latestRun?.total != null" class="text-xs text-white/90 leading-relaxed") Точность по эталонному набору ({{ latestRun.passed }} из {{ latestRun.total }} сценариев пройдено).
+        p(v-else-if="accuracyError" class="text-xs text-white/85 leading-relaxed") Не удалось загрузить результаты автооценки.
+        p(v-else-if="accuracyStatus !== 'pending'" class="text-xs text-white/85 leading-relaxed") Замер точности по эталонному набору ещё не проводился.
+      div(class="relative z-10 mt-6 space-y-2")
+        nuxt-link(
+          to="/rag/inspector"
+          class="flex w-full items-center justify-center py-2.5 px-4 rounded-xl bg-white text-xs font-bold text-[#202330] transition hover:opacity-95 active:scale-[0.98]"
+        ) Проверить ответ бота →
+        nuxt-link(
+          to="/testing"
+          class="flex w-full items-center justify-center py-2 px-4 rounded-xl bg-white/15 text-xs font-medium text-white transition hover:bg-white/25"
+        ) Отчёт автооценки
+
+    section(class="admin-panel lg:col-span-6 p-5 space-y-3")
+      div(class="admin-eyebrow" style="color: var(--admin-primary)") ТРЕБУЕТ РЕШЕНИЯ СЕГОДНЯ
+      div(class="space-y-2 text-xs")
+        nuxt-link(to="/feedback" class="admin-sage-row p-3.5 flex items-center justify-between gap-3")
+          div(class="min-w-0")
+            div(class="font-semibold")
+              template(v-if="feedbackError") Не удалось загрузить обращения
+              template(v-else-if="feedbackStatus === 'pending' && !feedbackData") Загружаем обращения…
+              template(v-else) {{ openFeedbackCount }} открытых обращений из ботов
+            div(class="admin-muted mt-0.5 truncate")
+              template(v-if="openFeedbackItems[0]") {{ openFeedbackItems[0].comment }}
+              template(v-else-if="!feedbackError && feedbackStatus !== 'pending'") Неразобранных жалоб нет
+          span(class="px-2.5 py-1 rounded-full font-semibold admin-pill-warn shrink-0") Разобрать
+        nuxt-link(to="/rag/proposals" class="admin-sage-row p-3.5 flex items-center justify-between gap-3")
+          div(class="min-w-0")
+            div(class="font-semibold")
+              template(v-if="proposalsError") Не удалось загрузить предложения
+              template(v-else-if="proposalsStatus === 'pending' && !proposalsData") Загружаем предложения…
+              template(v-else) {{ pendingProposalsCount }} предложений в базу знаний
+            div(class="admin-muted mt-0.5 truncate")
+              template(v-if="pendingProposals[0]") {{ pendingProposals[0].title }}
+              template(v-else-if="!proposalsError && proposalsStatus !== 'pending'") Новых предложений нет
+          span(class="px-2.5 py-1 rounded-full font-semibold admin-pill-brand shrink-0") Проверить
+
+    section(class="admin-panel lg:col-span-6 p-5 space-y-3")
+      div(class="flex justify-between items-center gap-3")
+        div(class="admin-eyebrow admin-muted") ПОСЛЕДНИЕ ДИАЛОГИ
+        nuxt-link(to="/messages" class="text-xs font-semibold hover:underline shrink-0" style="color: var(--admin-primary)") Все сообщения →
       ui-empty-state(v-if="messagesStatus === 'pending' && !messagesData" kind="loading" title="Загрузка диалогов…")
       ui-empty-state(v-else-if="messagesError" kind="error" title="Не удалось загрузить последние диалоги")
       ui-empty-state(v-else-if="!recentMessages.length" kind="empty" title="Сообщений пока нет")
-      ul(v-else class="divide-y divide-default")
-        li(v-for="msg in recentMessages" :key="msg.id" class="py-3 first:pt-0 last:pb-0 space-y-1")
-          div(class="flex items-center justify-between gap-2")
-            div(class="flex items-center gap-2 min-w-0")
-              u-badge(v-if="msg.messenger" color="neutral" variant="subtle" size="sm") {{ msg.messenger }}
-              span(class="admin-muted text-xs truncate") {{ msg.username || `ID ${msg.user_id}` }}
-            span(class="admin-muted text-xs shrink-0 tabular-nums") {{ formatTimestamp(msg.created_at) }}
-          p(class="text-sm font-medium line-clamp-2") {{ msg.user_text }}
-          p(class="admin-muted text-xs line-clamp-1") {{ msg.bot_response }}
+      div(v-else class="space-y-2 text-xs")
+        div(v-for="msg in recentMessages.slice(0, 2)" :key="msg.id" class="admin-sage-row p-3.5 flex justify-between gap-2")
+          div(class="min-w-0")
+            div(class="font-medium truncate") «{{ msg.user_text }}»
+            div(class="admin-muted mt-0.5 truncate") {{ [msg.messenger, msg.username || `ID ${msg.user_id}`].filter(Boolean).join(" · ") }}
+          span(class="admin-muted shrink-0 tabular-nums") {{ formatTimestamp(msg.created_at) }}
 </template>
