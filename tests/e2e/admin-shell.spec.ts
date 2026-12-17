@@ -23,33 +23,52 @@ for (const colorScheme of ["light", "dark"] as const) {
         if (path === "/settings") {
           await expect(page.getByText("Настроек пока нет", { exact: true })).toBeVisible()
         }
-        const sidebar = page.locator(".admin-sidebar")
         await expect(page.getByRole("navigation", { name: "Разделы настроек" })).toHaveCount(0)
+        const masthead = page.locator(".admin-masthead")
+        const drawer = page.locator("#admin-navigation")
+        const menu = page.getByRole("button", { name: "Меню", exact: true })
+        await expect(masthead).toBeVisible()
         if (size.width === 390) {
-          const menu = page.getByRole("button", { name: "Меню", exact: true })
+          await expect(menu).toBeVisible()
           await menu.click()
+          await expect(drawer).toBeVisible()
           await page.keyboard.press("Escape")
+          await expect(drawer).toBeHidden()
           await expect(menu).toBeFocused()
           await menu.click()
+          await expect(drawer).toBeVisible()
         } else {
-          await expect(page.locator(".admin-topbar")).toBeHidden()
-          expect(await page.locator("main").evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(40)
+          await expect(menu).toBeHidden()
+          await expect(drawer).toBeHidden()
+          const [mastheadBox, mainBox] = await Promise.all([
+            masthead.boundingBox(),
+            page.locator("main").boundingBox(),
+          ])
+          expect(mainBox!.y).toBeGreaterThanOrEqual(mastheadBox!.y + mastheadBox!.height - 1)
         }
         await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}-initial.png`), fullPage: true })
-        const logout = sidebar.getByRole("button", { name: "Выйти", exact: true })
+
+        const container = size.width === 390 ? drawer : masthead
+        const actionsSelector = size.width === 390 ? ".admin-drawer-actions" : ".admin-masthead-actions"
+        const logout = container.getByRole("button", { name: "Выйти", exact: true })
         await expect(logout).toBeVisible()
-        const theme = sidebar.locator(".admin-sidebar-actions button").first()
+        const theme = container.locator(`${actionsSelector} button`).first()
         await expect(theme).toHaveText("Переключить тему")
         await expect(theme).toHaveAccessibleName(colorScheme === "dark" ? "Переключиться на светлый режим" : "Переключиться на тёмный режим")
         await theme.focus()
         await expect(theme).toBeInViewport({ ratio: 1 })
         const themeBox = await theme.boundingBox()
         const logoutBox = await logout.boundingBox()
-        expect(themeBox!.height).toBeGreaterThanOrEqual(44)
-        expect(logoutBox!.height).toBeGreaterThanOrEqual(44)
-        expect(themeBox!.x).toBe(logoutBox!.x)
-        expect(themeBox!.width).toBe(logoutBox!.width)
-        expect(logoutBox!.y).toBeGreaterThanOrEqual(themeBox!.y + themeBox!.height)
+        if (size.width === 390) {
+          expect(themeBox!.height).toBeGreaterThanOrEqual(44)
+          expect(logoutBox!.height).toBeGreaterThanOrEqual(44)
+          expect(themeBox!.x).toBe(logoutBox!.x)
+          expect(themeBox!.width).toBe(logoutBox!.width)
+          expect(logoutBox!.y).toBeGreaterThanOrEqual(themeBox!.y + themeBox!.height)
+        } else {
+          expect(themeBox!.height).toBeGreaterThanOrEqual(36)
+          expect(logoutBox!.height).toBeGreaterThanOrEqual(36)
+        }
         await page.keyboard.press("Enter")
         await expect(page.locator("html")).toHaveClass(new RegExp(colorScheme === "dark" ? "light" : "dark"))
         await page.keyboard.press("Space")
@@ -59,9 +78,13 @@ for (const colorScheme of ["light", "dark"] as const) {
           return el.matches(":focus-visible") && style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2
         })).toBe(true)
 
-        await sidebar.getByRole("link", { name: "Системные логи", exact: true }).focus()
+        if (size.width === 390) {
+          await drawer.getByRole("link", { name: "Системные логи", exact: true }).focus()
+        } else {
+          await masthead.locator(".admin-masthead-groups a").last().focus()
+        }
         await page.keyboard.press("Tab")
-        await expect(sidebar.locator(".admin-sidebar-actions button").first()).toBeFocused()
+        await expect(theme).toBeFocused()
         await page.keyboard.press("Tab")
         await expect(logout).toBeFocused()
         await expect(logout).toBeInViewport({ ratio: 1 })
@@ -69,8 +92,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.screenshot({ path: testInfo.outputPath(`${path.slice(1)}.png`), fullPage: true })
         if (size.width === 390) {
           await page.keyboard.press("Escape")
-          await expect(sidebar).toBeHidden()
-          await expect(page.getByRole("button", { name: "Меню", exact: true })).toBeFocused()
+          await expect(drawer).toBeHidden()
+          await expect(menu).toBeFocused()
         }
       }
     })

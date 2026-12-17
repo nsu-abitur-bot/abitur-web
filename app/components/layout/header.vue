@@ -4,6 +4,12 @@ import { onKeyStroke } from "@vueuse/core"
 import { resolveBrandMedia } from "~/utils/branding"
 
 type NavItem = [label: string, to: string, icon: string]
+interface NavGroup {
+  id: string
+  title: string
+  items: NavItem[]
+}
+
 const route = useRoute()
 const router = useRouter()
 const token = useAuthToken()
@@ -18,6 +24,7 @@ const logoFailed = ref(false)
 watch(logoUrl, () => {
   logoFailed.value = false
 })
+
 const open = ref(false)
 const menuButton = ref<{ $el: HTMLButtonElement } | null>(null)
 onKeyStroke("Escape", () => {
@@ -29,30 +36,74 @@ onKeyStroke("Escape", () => {
 watch(() => route.fullPath, () => {
   open.value = false
 })
-const groups = computed<{ title?: string, items: NavItem[] }[]>(() => [
-  { title: "Обращения", items: [["Обратная связь", "/feedback", "i-lucide-inbox"], ["Сообщения", "/messages", "i-lucide-message-circle"]] },
-  { title: "Знания", items: isAdmin.value
-    ? [
-        ["Материалы", "/", "i-lucide-files"],
-        ["Предложения", "/rag/proposals", "i-lucide-list-checks"],
-        ["Готовые ответы", "/faq", "i-lucide-messages-square"],
-        ["Сокращения", "/abbrev", "i-lucide-text"],
-        ["Факультеты", "/faculties", "i-lucide-graduation-cap"],
-        ["Проходные баллы", "/admission-scores", "i-lucide-chart-column"],
-      ]
-    : [] },
-  { items: isAdmin.value ? [["Проверка ответа", "/rag/inspector", "i-lucide-search"], ["Автооценка", "/testing", "i-lucide-flask-conical"]] : [] },
-  { items: [["Статистика", "/stats", "i-lucide-chart-no-axes-combined"]] },
-  { title: "Настройки", items: isAdmin.value
-    ? [
-        ...(isSuperadmin.value ? [["Подключения", "/settings?section=connections", "i-lucide-plug"] as NavItem] : []),
-        ["Правила и лимиты", "/settings?section=rules", "i-lucide-settings-2"],
-        ["Темы", "/settings?section=topics", "i-lucide-tags"],
-        ...(isSuperadmin.value ? [["Команда", "/settings?section=team", "i-lucide-users"] as NavItem] : []),
-      ]
-    : [] },
-  { items: isAdmin.value ? [["Системные логи", "/system-logs", "i-lucide-scroll-text"]] : [] },
+
+const groups = computed<NavGroup[]>(() => [
+  {
+    id: "overview",
+    title: "Обзор",
+    items: [
+      ...(isAdmin.value ? [["Пульс кампании", "/overview", "i-lucide-activity"] as NavItem] : []),
+      ["Статистика", "/stats", "i-lucide-chart-no-axes-combined"],
+      ["Сообщения", "/messages", "i-lucide-message-circle"],
+    ],
+  },
+  {
+    id: "knowledge",
+    title: "Знания",
+    items: isAdmin.value
+      ? [
+          ["Материалы", "/", "i-lucide-files"],
+          ["Предложения", "/rag/proposals", "i-lucide-list-checks"],
+          ["Готовые ответы", "/faq", "i-lucide-messages-square"],
+          ["Сокращения", "/abbrev", "i-lucide-text"],
+        ]
+      : [],
+  },
+  {
+    id: "admission",
+    title: "Приём",
+    items: isAdmin.value
+      ? [
+          ["Проходные баллы", "/admission-scores", "i-lucide-chart-column"],
+          ["Факультеты", "/faculties", "i-lucide-graduation-cap"],
+        ]
+      : [],
+  },
+  {
+    id: "quality",
+    title: "Качество",
+    items: [
+      ["Обратная связь", "/feedback", "i-lucide-inbox"],
+      ...(isAdmin.value
+        ? [
+            ["Пробелы", "/gaps", "i-lucide-radar"] as NavItem,
+            ["Проверка ответа", "/rag/inspector", "i-lucide-search"] as NavItem,
+            ["Автооценка", "/testing", "i-lucide-flask-conical"] as NavItem,
+          ]
+        : []),
+    ],
+  },
+  {
+    id: "settings",
+    title: "Настройки",
+    items: isAdmin.value
+      ? [
+          ...(isSuperadmin.value ? [["Подключения", "/settings?section=connections", "i-lucide-plug"] as NavItem] : []),
+          ["Правила и лимиты", "/settings?section=rules", "i-lucide-settings-2"],
+          ["Темы", "/settings?section=topics", "i-lucide-tags"],
+          ...(isSuperadmin.value ? [["Команда", "/settings?section=team", "i-lucide-users"] as NavItem] : []),
+          ["Системные логи", "/system-logs", "i-lucide-scroll-text"],
+        ]
+      : [],
+  },
 ])
+
+const visibleGroups = computed(() =>
+  groups.value
+    .filter((group): group is NavGroup & { items: [NavItem, ...NavItem[]] } => group.items.length > 0)
+    .map(group => ({ ...group, firstTo: group.items[0][1] })),
+)
+
 function active(to: string) {
   const [path, query] = to.split("?")
   if (path === "/") {
@@ -64,6 +115,11 @@ function active(to: string) {
   }
   return route.path === path || route.path.startsWith(`${path}/`)
 }
+
+const activeGroup = computed(() =>
+  visibleGroups.value.find(group => group.items.some(item => active(item[1]))) ?? visibleGroups.value[0],
+)
+
 async function logout() {
   await navigateTo("/login")
   if (router.currentRoute.value.path === "/login") {
@@ -75,38 +131,76 @@ async function logout() {
 </script>
 
 <template lang="pug">
-header.admin-topbar
-  u-button.admin-menu(ref="menuButton" icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Меню" :aria-expanded="open" aria-controls="admin-navigation" @click="open = !open")
-aside#admin-navigation.admin-sidebar(:class="{ 'is-open': open }")
-  nuxt-link.admin-brand(to="/" :title="universityTitle" :aria-label="`${universityTitle} — Панель управления`")
-    span.admin-brand-mark(aria-hidden="true" :class="{ 'has-logo': logoUrl && !logoFailed }")
-      img(v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" fetchpriority="high" decoding="sync" @error="logoFailed = true")
-      span(v-else) {{ universityInitial }}
-    span.admin-brand-copy
-      span.admin-brand-name {{ universityName }}
-      small Панель управления
+header.admin-masthead
+  .admin-masthead-top
+    nuxt-link.admin-brand(to="/" :title="universityTitle" :aria-label="`${universityTitle} — Панель управления`")
+      span.admin-brand-mark(aria-hidden="true" :class="{ 'has-logo': logoUrl && !logoFailed }")
+        img(v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" fetchpriority="high" decoding="sync" @error="logoFailed = true")
+        span(v-else) {{ universityInitial }}
+      span.admin-brand-copy
+        span.admin-brand-name {{ universityName }}
+        small Панель управления
+    .admin-masthead-groups(role="navigation" aria-label="Разделы панели")
+      nuxt-link.admin-group-pill(
+        v-for="group in visibleGroups"
+        :key="group.id"
+        :to="group.firstTo"
+        :class="{ 'is-active': activeGroup?.id === group.id }"
+      ) {{ group.title }}
+    .admin-masthead-actions
+      u-color-mode-button.admin-masthead-action(label="Переключить тему" :square="false")
+      u-button.admin-masthead-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
+    u-button.admin-menu(ref="menuButton" icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Меню" :aria-expanded="open" aria-controls="admin-navigation" @click="open = !open")
+  nav.admin-masthead-sub(v-if="activeGroup" aria-label="Основная навигация")
+    nuxt-link.admin-sub-link(
+      v-for="item in activeGroup.items"
+      :key="item[1]"
+      :to="item[1]"
+      :aria-current="active(item[1]) ? 'page' : undefined"
+    )
+      u-icon(:name="item[2]")
+      span {{ item[0] }}
+aside#admin-navigation.admin-mobile-drawer(:class="{ 'is-open': open }")
   nav(aria-label="Основная навигация")
-    template(v-for="(group, index) in groups" :key="index")
-      template(v-if="group.items.length")
-        .admin-nav-group
-          .admin-nav-title(v-if="group.title") {{ group.title }}
-          nuxt-link(v-for="item in group.items" :key="item[1]" :to="item[1]" :aria-current="active(item[1]) ? 'page' : undefined")
-            u-icon(:name="item[2]")
-            span {{ item[0] }}
-  .admin-sidebar-actions
-    u-color-mode-button.admin-sidebar-action(label="Переключить тему" :square="false")
-    u-button.admin-sidebar-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
+    template(v-for="group in visibleGroups" :key="group.id")
+      .admin-nav-group
+        .admin-nav-title {{ group.title }}
+        nuxt-link(v-for="item in group.items" :key="item[1]" :to="item[1]" :aria-current="active(item[1]) ? 'page' : undefined")
+          u-icon(:name="item[2]")
+          span {{ item[0] }}
+  .admin-drawer-actions
+    u-color-mode-button.admin-drawer-action(label="Переключить тему" :square="false")
+    u-button.admin-drawer-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
 </template>
 
 <style scoped>
-.admin-sidebar-actions {
+.admin-masthead-action {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--admin-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.admin-masthead-action:hover {
+  background: color-mix(in srgb, var(--admin-primary) 8%, transparent);
+}
+
+.admin-masthead-action :deep(.iconify) {
+  width: 16px;
+  height: 16px;
+}
+
+.admin-drawer-actions {
   display: grid;
   gap: 4px;
   padding: 12px 0 0;
   border-top: 1px solid var(--admin-rule);
 }
 
-.admin-sidebar-action {
+.admin-drawer-action {
   justify-content: flex-start;
   gap: 10px;
   width: 100%;
@@ -118,11 +212,11 @@ aside#admin-navigation.admin-sidebar(:class="{ 'is-open': open }")
   font-weight: 400;
 }
 
-.admin-sidebar-action:hover {
+.admin-drawer-action:hover {
   background: var(--admin-rule);
 }
 
-.admin-sidebar-action :deep(.iconify) {
+.admin-drawer-action :deep(.iconify) {
   width: 17px;
   height: 17px;
 }

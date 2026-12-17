@@ -8,9 +8,11 @@ describe("route permissions", () => {
     for (const path of ["/messages", "/feedback", "/stats"]) {
       expect(canAccessRoute("viewer", path)).toBe(true)
     }
-    for (const path of ["/", "/rag/document/42", "/rag/inspector", "/rag/proposals", "/faq", "/testing", "/settings", "/system-logs"]) {
+    for (const path of ["/", "/overview", "/rag/document/42", "/rag/inspector", "/rag/proposals", "/faq", "/testing", "/settings", "/system-logs"]) {
       expect(canAccessRoute("viewer", path)).toBe(false)
     }
+    expect(canAccessRoute("admin", "/overview")).toBe(true)
+    expect(canAccessRoute("superadmin", "/overview")).toBe(true)
   })
   it("restricts connections and team without blocking admin rules", () => {
     expect(canAccessRoute("admin", "/settings", "rules")).toBe(true)
