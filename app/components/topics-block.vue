@@ -13,7 +13,7 @@ interface TopicDatum {
 }
 
 const palette = [
-  "#4b4bd2",
+  "#4e851b",
   "#F97316",
   "#22C55E",
   "#E11D48",
@@ -72,7 +72,7 @@ const topicsData = computed<TopicDatum[]>(() => {
     .filter(item => item.value > 0)
 })
 
-const { gridColor } = useChartColors()
+const { gridColor, ticksColor } = useChartColors()
 
 const chartData = computed<ChartData<"doughnut"> | null>(() => topicsData.value.length
   ? {
@@ -94,6 +94,9 @@ const chartOptions = computed<ChartOptions<"doughnut">>(() => ({
     legend: {
       position: "bottom",
       align: "start",
+      labels: {
+        color: ticksColor.value,
+      },
     },
   },
 }))

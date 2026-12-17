@@ -1,4 +1,4 @@
-export const DEFAULT_ACCENT = "#4b4bd2"
+export const DEFAULT_ACCENT = "#4e851b"
 
 export function resolveBrandMedia(value: string | null | undefined, apiBase: string): string {
   if (!value || value.startsWith("//")) {
@@ -30,10 +30,10 @@ export function brandPalette(value: string) {
   const hex = /^#[\da-f]{6}$/i.test(value) ? value : DEFAULT_ACCENT
   let dark = hex
   let light = hex
-  for (let i = 0; Math.min(contrast(dark, "#ffffff"), contrast(dark, mix(hex, 255, 0.96)), contrast(dark, "#f6f7f9")) < 4.6 && i < 100; i++) {
+  for (let i = 0; Math.min(contrast(dark, "#ffffff"), contrast(dark, mix(hex, 255, 0.96)), contrast(dark, "#f5f7f3")) < 4.6 && i < 100; i++) {
     dark = mix(dark, 0, 0.06)
   }
-  for (let i = 0; (contrast(light, "#1d212c") < 7 || contrast(light, mix(hex, 0, 0.65)) < 4.6) && i < 100; i++) {
+  for (let i = 0; (Math.min(contrast(light, "#181e1a"), contrast(light, "#1d212c")) < 7 || contrast(light, mix(hex, 0, 0.65)) < 4.6) && i < 100; i++) {
     light = mix(light, 255, 0.06)
   }
   return {
