@@ -34,7 +34,7 @@
   --admin-canvas: #111512;
   --admin-panel: #181e1a;
   --admin-rule: #29332b;
-  --admin-selection: var(--ui-color-primary-900);
+  --admin-selection: color-mix(in srgb, var(--admin-primary) 16%, transparent);
   --admin-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 16px 36px -8px rgb(0 0 0 / 50%);
   --admin-shadow-hover: 0 6px 16px rgb(0 0 0 / 45%), 0 24px 44px -10px rgb(0 0 0 / 62%);
   --admin-highlight: inset 0 1px 0 rgb(255 255 255 / 5%);
@@ -48,14 +48,34 @@
 }
 
 .admin-masthead {
+  position: relative;
+  z-index: 30;
+}
+
+.admin-top-bar {
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 40;
+  width: 100%;
+  background: var(--admin-panel);
+  border-bottom: 1px solid var(--admin-rule);
+}
+
+.admin-top-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1440px;
+  min-height: 58px;
+  margin: 0 auto;
+  padding: 8px 32px;
+}
+
+.admin-nav-wrap {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 14px 32px 0;
-  background: color-mix(in srgb, var(--admin-canvas) 92%, transparent);
-  backdrop-filter: blur(12px);
+  padding: 20px 32px 0;
 }
 
 .admin-masthead-card {
@@ -63,15 +83,15 @@
   border: 1px solid var(--admin-rule);
   border-radius: 18px;
   box-shadow: var(--admin-highlight), var(--admin-shadow);
-  padding: 14px 18px;
+  padding: 16px 20px;
 }
 
 .admin-masthead-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 38px;
+  gap: 16px;
+  min-height: 36px;
 }
 
 .admin-brand {
@@ -168,8 +188,21 @@
 .admin-masthead-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.admin-masthead-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.admin-role-label {
+  color: var(--admin-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 @keyframes admin-live-pulse {
@@ -187,6 +220,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 240px;
   padding: 5px 10px;
   border-radius: 999px;
   background: var(--admin-selection);
@@ -196,8 +230,15 @@
   white-space: nowrap;
 }
 
+.admin-live-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .admin-live-dot {
   display: inline-block;
+  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 999px;
@@ -210,7 +251,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 12px;
+  margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--admin-rule);
 }
@@ -218,7 +259,6 @@
 .admin-sub-link {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   padding: 6px 12px;
   border-radius: 10px;
   font-size: 12.5px;
@@ -238,11 +278,6 @@
   color: var(--admin-primary);
   font-weight: 600;
   border-radius: 10px;
-}
-
-.admin-sub-link .iconify {
-  width: 15px;
-  height: 15px;
 }
 
 .admin-mobile-drawer {
@@ -582,28 +617,13 @@
 }
 
 @media (width <= 760px) {
-  .admin-masthead {
-    padding: 0;
-    background: var(--admin-panel);
-    border-bottom: 1px solid var(--admin-rule);
-  }
-
-  .admin-masthead-card {
-    padding: 0;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .admin-masthead-top {
+  .admin-top-bar-inner {
     min-height: 64px;
     padding: 10px 16px;
   }
 
-  .admin-masthead-groups,
-  .admin-masthead-actions,
-  .admin-masthead-sub {
+  .admin-nav-wrap,
+  .admin-masthead-actions {
     display: none;
   }
 

@@ -81,7 +81,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         if (size.width === 390) {
           await drawer.getByRole("link", { name: "Системные логи", exact: true }).focus()
         } else {
-          await masthead.locator(".admin-masthead-groups a").last().focus()
+          await masthead.locator(".admin-brand").focus()
         }
         await page.keyboard.press("Tab")
         await expect(theme).toBeFocused()

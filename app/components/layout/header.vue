@@ -119,6 +119,7 @@ function active(to: string) {
 const activeGroup = computed(() =>
   visibleGroups.value.find(group => group.items.some(item => active(item[1]))) ?? visibleGroups.value[0],
 )
+const roleLabel = computed(() => (isSuperadmin.value ? "Суперадмин" : isAdmin.value ? "Администратор" : "Наблюдатель"))
 
 async function logout() {
   await navigateTo("/login")
@@ -132,8 +133,8 @@ async function logout() {
 
 <template lang="pug">
 header.admin-masthead
-  .admin-masthead-card
-    .admin-masthead-top
+  .admin-top-bar
+    .admin-top-bar-inner
       nuxt-link.admin-brand(to="/" :title="universityTitle" :aria-label="`${universityTitle} — Панель управления`")
         span.admin-brand-mark(aria-hidden="true" :class="{ 'has-logo': logoUrl && !logoFailed }")
           img(v-if="logoUrl && !logoFailed" :src="logoUrl" alt="" fetchpriority="high" decoding="sync" @error="logoFailed = true")
@@ -141,29 +142,32 @@ header.admin-masthead
         span.admin-brand-copy
           span.admin-brand-name {{ universityName }}
           small Панель управления
-      .admin-masthead-groups(role="navigation" aria-label="Разделы панели")
-        nuxt-link.admin-group-pill(
-          v-for="group in visibleGroups"
-          :key="group.id"
-          :to="group.firstTo"
-          :class="{ 'is-active': activeGroup?.id === group.id }"
-        ) {{ group.title }}
       .admin-masthead-actions
-        span.admin-live-pill
-          span.admin-live-dot(aria-hidden="true")
-          | TG + MAX
         u-color-mode-button.admin-masthead-action(label="Переключить тему" :square="false")
         u-button.admin-masthead-action(v-if="token" color="neutral" variant="ghost" icon="i-lucide-log-out" @click="logout") Выйти
       u-button.admin-menu(ref="menuButton" icon="i-lucide-menu" color="neutral" variant="ghost" aria-label="Меню" :aria-expanded="open" aria-controls="admin-navigation" @click="open = !open")
-    nav.admin-masthead-sub(v-if="activeGroup" aria-label="Основная навигация")
-      nuxt-link.admin-sub-link(
-        v-for="item in activeGroup.items"
-        :key="item[1]"
-        :to="item[1]"
-        :aria-current="active(item[1]) ? 'page' : undefined"
-      )
-        u-icon(:name="item[2]")
-        span {{ item[0] }}
+  .admin-nav-wrap
+    .admin-masthead-card
+      .admin-masthead-top
+        .admin-masthead-groups(role="navigation" aria-label="Разделы панели")
+          nuxt-link.admin-group-pill(
+            v-for="group in visibleGroups"
+            :key="group.id"
+            :to="group.firstTo"
+            :class="{ 'is-active': activeGroup?.id === group.id }"
+          ) {{ group.title }}
+        .admin-masthead-meta
+          span.admin-live-pill(:title="`${universityName} · TG + MAX`")
+            span.admin-live-dot(aria-hidden="true")
+            span.admin-live-text {{ universityName }} · TG + MAX
+          span.admin-role-label {{ roleLabel }}
+      nav.admin-masthead-sub(v-if="activeGroup" aria-label="Основная навигация")
+        nuxt-link.admin-sub-link(
+          v-for="item in activeGroup.items"
+          :key="item[1]"
+          :to="item[1]"
+          :aria-current="active(item[1]) ? 'page' : undefined"
+        ) {{ item[0] }}
 aside#admin-navigation.admin-mobile-drawer(:class="{ 'is-open': open }")
   nav(aria-label="Основная навигация")
     template(v-for="group in visibleGroups" :key="group.id")
@@ -181,15 +185,18 @@ aside#admin-navigation.admin-mobile-drawer(:class="{ 'is-open': open }")
 .admin-masthead-action {
   min-height: 36px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 12px;
+  background: var(--admin-canvas);
   color: var(--admin-ink);
   font-size: 12.5px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .admin-masthead-action:hover {
-  background: color-mix(in srgb, var(--admin-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--admin-primary) 40%, var(--admin-rule));
+  background: var(--admin-selection);
 }
 
 .admin-masthead-action :deep(.iconify) {

@@ -171,7 +171,7 @@ for (const scenario of [
     expect(await masthead.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     if (scenario.width !== 390) {
-      await expect(masthead).toHaveCSS("max-width", "1440px")
+      await expect(masthead.locator(".admin-nav-wrap")).toHaveCSS("max-width", "1440px")
       await expect(masthead.locator(".admin-masthead-sub [aria-current='page']")).toHaveText("Обратная связь")
     } else {
       expect(await drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
