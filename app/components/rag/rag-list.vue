@@ -217,28 +217,28 @@ function openDiagnostics(doc: RagDocument) {
     .admin-toolbar(v-if="isLoading || loadError || totalAll")
       u-input(v-model="query" placeholder="Найти материал" aria-label="Поиск материалов" icon="i-lucide-search" class="materials-search")
       u-select(v-model="filter" aria-label="Состояние" :items="[{ label: 'Все состояния', value: 'all' }, { label: 'Обработаны', value: 'ready' }, { label: 'Требуют внимания', value: 'attention' }, { label: 'Не подтверждены', value: 'unknown' }]")
-      u-button(color="neutral" variant="outline" :loading="busy" @click="check(false, true)") Проверить все
+      u-button(color="neutral" variant="outline" class="rounded-full" :loading="busy" @click="check(false, true)") Проверить все
       u-dropdown-menu(:items="[{ label: 'Обновить изменённые', onSelect: () => check(true, true) }, { label: 'Экспорт ZIP без эмбеддингов', onSelect: () => run(exportRagKnowledgeBase) }, { label: 'Очистить кэш', onSelect: () => { clearCacheOpen = true } }]")
-        u-button(icon="i-lucide-ellipsis" color="neutral" variant="ghost" aria-label="Другие действия" :disabled="busy")
+        u-button(icon="i-lucide-ellipsis" color="neutral" variant="ghost" class="rounded-full" aria-label="Другие действия" :disabled="busy")
       u-modal(v-model:open="clearCacheOpen" title="Очистить кэш?" description="Сохранённые ответы модели будут удалены.")
         template(#footer="{ close }")
-          u-button(color="neutral" variant="ghost" @click="close") Отмена
-          u-button(@click="run(clearRagCache); close()") Очистить
+          u-button(color="neutral" variant="ghost" class="rounded-full" @click="close") Отмена
+          u-button(class="rounded-full" @click="run(clearRagCache); close()") Очистить
     .admin-toolbar(v-if="selectedIds.size")
-      span Выбрано: {{ selectedIds.size }}
-      u-button(color="neutral" variant="ghost" @click="selectedIds.clear()") Снять выбор
-      u-button(color="neutral" variant="outline" :disabled="busy" @click="check()") Проверить выбранные
-      u-button(color="neutral" variant="outline" :disabled="busy" @click="check(true)") Обновить изменённые
+      span(class="px-2.5 py-1 rounded-full text-xs font-semibold admin-pill-brand") Выбрано: {{ selectedIds.size }}
+      u-button(color="neutral" variant="ghost" class="rounded-full" @click="selectedIds.clear()") Снять выбор
+      u-button(color="neutral" variant="outline" class="rounded-full" :disabled="busy" @click="check()") Проверить выбранные
+      u-button(color="neutral" variant="outline" class="rounded-full" :disabled="busy" @click="check(true)") Обновить изменённые
       u-modal(title="Удалить материалы?" :description="`Выбрано: ${selectedIds.size}`")
-        u-button(color="error" variant="ghost" :disabled="busy") Удалить
+        u-button(color="error" variant="ghost" class="rounded-full" :disabled="busy") Удалить
         template(#footer="{ close }")
-          u-button(color="neutral" variant="ghost" @click="close") Отмена
-          u-button(color="error" @click="removeSelected(); close()") Удалить
+          u-button(color="neutral" variant="ghost" class="rounded-full" @click="close") Отмена
+          u-button(color="error" class="rounded-full" @click="removeSelected(); close()") Удалить
     ui-empty-state(v-if="loadError" kind="error" title="Не удалось загрузить материалы")
-      u-button(color="neutral" variant="outline" @click="fetchDocuments()") Повторить
+      u-button(color="neutral" variant="outline" class="rounded-full" @click="fetchDocuments()") Повторить
     ui-empty-state(v-else-if="isLoading && !documents.length" kind="loading" title="Загрузка материалов…")
     ui-empty-state(v-else-if="!visible.length" :kind="totalAll ? 'no-results' : 'empty'" :title="totalAll ? 'Ничего не найдено' : 'Материалов пока нет'")
-      u-button(v-if="totalAll && (query || filter !== 'all')" color="neutral" variant="outline" @click="resetFilters") Сбросить фильтры
+      u-button(v-if="totalAll && (query || filter !== 'all')" color="neutral" variant="outline" class="rounded-full" @click="resetFilters") Сбросить фильтры
     table.admin-table.materials-table(v-else)
       thead
         tr
@@ -253,23 +253,27 @@ function openDiagnostics(doc: RagDocument) {
           td
             u-checkbox(v-if="canManage(doc)" :model-value="selectedIds.has(doc.id)" :aria-label="`Выбрать ${doc.title || doc.id}`" @update:model-value="toggleSelection(doc.id)")
           td.materials-name
-            nuxt-link(v-if="!doc.proposal_only" :to="{ path: `/rag/document/${encodeURIComponent(doc.id)}`, query: route.query }") {{ doc.title || doc.id }}
-            nuxt-link(v-else-if="doc.import_state === 'review'" to="/rag/proposals") {{ doc.title || doc.id }}
-            span(v-else) {{ doc.title || doc.id }}
+            nuxt-link(v-if="!doc.proposal_only" :to="{ path: `/rag/document/${encodeURIComponent(doc.id)}`, query: route.query }" class="font-semibold text-sm") {{ doc.title || doc.id }}
+            nuxt-link(v-else-if="doc.import_state === 'review'" to="/rag/proposals" class="font-semibold text-sm") {{ doc.title || doc.id }}
+            span(v-else class="font-semibold text-sm") {{ doc.title || doc.id }}
             small.admin-muted {{ doc.url ? 'Источник по ссылке' : 'Без ссылки' }}
           td.admin-muted.materials-type {{ materialType(doc.url) }}
           td
-            span.materials-state(:data-state="state(doc).key") {{ state(doc).label }}
-            small.admin-muted.block(v-if="doc.import_state === 'index_failed' && doc.last_check_message") {{ doc.last_check_message }}
+            span.materials-state(
+              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+              :data-state="state(doc).key"
+              :class="state(doc).key === 'ready' ? 'admin-pill-brand' : state(doc).key === 'attention' ? 'admin-pill-warn' : ''"
+            ) {{ state(doc).label }}
+            small(v-if="doc.import_state === 'index_failed' && doc.last_check_message" class="admin-muted block mt-1") {{ doc.last_check_message }}
           td
             u-dropdown-menu(v-if="canManage(doc)" :items="[{ label: 'Редактировать', onSelect: () => openEditDocument(doc) }, { label: 'Диагностика', onSelect: () => openDiagnostics(doc) }]")
-              u-button(icon="i-lucide-ellipsis" color="neutral" variant="ghost" :aria-label="`Действия: ${doc.title || doc.id}`")
+              u-button(icon="i-lucide-ellipsis" color="neutral" variant="ghost" class="rounded-full" :aria-label="`Действия: ${doc.title || doc.id}`")
     .materials-footer.admin-muted(v-if="totalAll")
       span Найдено: {{ total }} из {{ totalAll }}
       u-pagination(v-if="total > pageSize" v-model:page="page" :total="total" :items-per-page="pageSize" :sibling-count="1" :show-edges="false" aria-label="Страницы материалов")
-  details.admin-detail(v-if="operationMessages.length")
-    summary Результаты операции ({{ operationMessages.length }})
-    ul(class="mt-3 space-y-2")
+  details.admin-sage-card(v-if="operationMessages.length")
+    summary(class="cursor-pointer text-sm font-semibold") Результаты операции ({{ operationMessages.length }})
+    ul(class="mt-3 space-y-2 text-xs")
       li(v-for="(message, index) in operationMessages" :key="index" class="break-anywhere") {{ message }}
   ui-form-dialog(v-model:open="isEditDocumentOpen" title="Редактирование документа")
     template(#body)
@@ -297,12 +301,10 @@ function openDiagnostics(doc: RagDocument) {
 </template>
 
 <style scoped>
-.materials-state[data-state="ready"] {
-  color: var(--admin-success);
-}
-
-.materials-state[data-state="attention"] {
-  color: var(--admin-warning);
+.materials-state[data-state="unknown"] {
+  background: var(--admin-canvas);
+  border: 1px solid var(--admin-rule);
+  color: var(--admin-muted);
 }
 
 .materials {

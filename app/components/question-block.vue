@@ -51,10 +51,10 @@ const getQuestionVariants = (item: { question: string, variants?: string[] }) =>
 </script>
 
 <template lang="pug">
-ui-box(title="Самые популярные вопросы" class="w-full min-w-0")
+ui-box(title="Самые популярные вопросы" eyebrow="ПОПУЛЯРНЫЕ ВОПРОСЫ" class="w-full min-w-0")
   template(#right)
     div(class="flex items-center gap-2")
-      span(class="text-xs text-gray-500 dark:text-gray-400") Показать
+      span(class="text-xs admin-muted") Показать
       u-input(
         v-model.number="popularLimitInput"
         type="number"
@@ -68,28 +68,30 @@ ui-box(title="Самые популярные вопросы" class="w-full min-
     u-button(color="neutral" variant="outline" @click="() => refresh()") Повторить
   ui-empty-state(v-else-if="!topQuestion" title="Нет данных по вопросам")
 
-  div(v-else class="space-y-4")
+  div(v-else class="space-y-3")
     blockquote(class="admin-detail text-sm")
-      p(class="mb-2") "{{ topQuestion.question }}"
-      footer(class="text-xs font-medium text-gray-500 dark:text-gray-400 not-italic")
-        | {{ topQuestion.count }} запросов
+      div(class="flex flex-wrap items-start justify-between gap-2")
+        p(class="font-semibold leading-snug") "{{ topQuestion.question }}"
+        footer(class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold admin-pill-brand shrink-0 tabular-nums not-italic")
+          | {{ topQuestion.count }} запросов
       details(v-if="getQuestionVariants(topQuestion).length" class="mt-3 not-italic group")
-        summary(class="inline-flex cursor-pointer select-none items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300")
+        summary(class="inline-flex cursor-pointer select-none items-center gap-1 text-xs font-medium hover:underline" style="color: var(--admin-primary)")
           u-icon(name="i-heroicons-chevron-right" class="size-3 transition-transform group-open:rotate-90")
           span Похожие формулировки ({{ getQuestionVariants(topQuestion).length }})
-        ul(class="mt-2 space-y-1 pl-4 text-sm text-gray-500 dark:text-gray-400")
+        ul(class="mt-2 space-y-1 pl-4 text-xs admin-muted")
           li(v-for="variant in getQuestionVariants(topQuestion)" :key="variant" class="break-anywhere") {{ variant }}
 
-    ol(v-if="otherQuestions.length" class="space-y-2 text-sm text-gray-600 dark:text-gray-300")
-      li(v-for="(item, index) in otherQuestions" :key="item.question" class="flex items-start gap-2")
-        span(class="w-5 text-right font-mono text-gray-400") {{ index + 2 }}.
+    ol(v-if="otherQuestions.length" class="space-y-2 text-xs")
+      li.admin-sage-row(v-for="(item, index) in otherQuestions" :key="item.question" class="p-3 flex items-start gap-2.5")
+        span(class="w-5 text-right admin-mono-code shrink-0 pt-0.5") {{ index + 2 }}.
         div(class="min-w-0 flex-1")
-          div(class="font-medium text-gray-800 dark:text-gray-200") {{ item.question }}
-          div(class="text-xs text-gray-500 dark:text-gray-400") {{ item.count }} запросов
-          details(v-if="getQuestionVariants(item).length" class="mt-1 group")
-            summary(class="inline-flex cursor-pointer select-none items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300")
+          div(class="flex flex-wrap items-start justify-between gap-2")
+            div(class="font-semibold leading-snug break-words") {{ item.question }}
+            div(class="admin-muted font-medium tabular-nums shrink-0") {{ item.count }} запросов
+          details(v-if="getQuestionVariants(item).length" class="mt-1.5 group")
+            summary(class="inline-flex cursor-pointer select-none items-center gap-1 text-xs font-medium hover:underline" style="color: var(--admin-primary)")
               u-icon(name="i-heroicons-chevron-right" class="size-3 transition-transform group-open:rotate-90")
               span Похожие формулировки ({{ getQuestionVariants(item).length }})
-            ul(class="mt-1 space-y-1 pl-4 text-xs text-gray-500 dark:text-gray-400")
+            ul(class="mt-1 space-y-1 pl-4 text-xs admin-muted")
               li(v-for="variant in getQuestionVariants(item)" :key="variant" class="break-anywhere") {{ variant }}
 </template>

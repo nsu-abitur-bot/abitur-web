@@ -33,52 +33,103 @@ const report = computed(() => {
 </script>
 
 <template lang="pug">
-ui-page(title="Пробелы наполнения")
-  ui-empty-state(v-if="status === 'pending'" kind="loading" title="Загрузка отчёта…")
-  ui-empty-state(
-    v-else-if="error"
-    kind="error"
-    title="Не удалось загрузить отчёт о пробелах"
-    description="Проверьте доступность API и повторите попытку."
-  )
-    button(class="admin-btn" @click="refresh()") Повторить
-  ui-empty-state(
-    v-else-if="!report"
-    kind="empty"
-    title="Нет данных за период"
-    description="За выбранный период вопросов от абитуриентов не было."
-  )
-  template(v-else)
-    div(class="flex items-center gap-2 mb-4")
-      div(
+ui-page(title="Пробелы наполнения" eyebrow="Анализ пробелов")
+  template(#actions)
+    div(class="flex flex-wrap items-center gap-2")
+      button.admin-pill-filter(
         v-for="p in periods"
         :key="p.value"
-        class="p-2"
-        :class="{ 'ring-2': days === p.value }"
-      )
-        button(class="px-2" @click="days = p.value") {{ p.label }}
+        type="button"
+        :class="{ 'is-active': days === p.value }"
+        @click="days = p.value"
+      ) {{ p.label }}
+      u-button(
+        icon="i-heroicons-arrow-path"
+        color="neutral"
+        variant="soft"
+        class="rounded-full"
+        :loading="status === 'pending'"
+        @click="() => refresh()"
+      ) Обновить
 
-    div(class="grid grid-cols-1 lg:grid-cols-2 gap-4")
-      ui-box(title="Качество ответов за период")
-        ul(class="space-y-1 text-sm")
-          li Вопросов: {{ report.quality.questions }}, ответов модели: {{ report.quality.answers }}
-          li Честных «не нашёл»: {{ report.quality.no_answer }} ({{ share(report.quality.no_answer_share) }})
-          li Ошибок: {{ report.quality.errors }} ({{ share(report.quality.error_share) }})
+  ui-box(v-if="status === 'pending'")
+    ui-empty-state(kind="loading" title="Загрузка отчёта…")
+  ui-box(v-else-if="error")
+    ui-empty-state(
+      kind="error"
+      title="Не удалось загрузить отчёт о пробелах"
+      description="Проверьте доступность API и повторите попытку."
+    )
+      u-button(color="neutral" variant="outline" @click="() => refresh()") Повторить
+  ui-box(v-else-if="!report")
+    ui-empty-state(
+      kind="empty"
+      title="Нет данных за период"
+      description="За выбранный период вопросов от абитуриентов не было."
+    )
+  template(v-else)
+    ui-box(title="Качество ответов за период" eyebrow="Сводка")
+      div(class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs")
+        div.admin-sage-card
+          p(class="admin-muted") Вопросов и ответов
+          p(class="admin-kpi-value mt-1 text-[var(--admin-primary)]") {{ report.quality.questions }}
+          p(class="admin-muted mt-1") Ответов модели: {{ report.quality.answers }}
+        div.admin-sage-card
+          p(class="admin-muted") Честных «не нашёл»
+          p(class="admin-kpi-value mt-1") {{ share(report.quality.no_answer_share) }}
+          p(class="admin-muted mt-1") {{ report.quality.no_answer }} без уверенного ответа
+        div.admin-sage-card
+          p(class="admin-muted") Ошибок генерации
+          p(class="admin-kpi-value mt-1") {{ share(report.quality.error_share) }}
+          p(class="admin-muted mt-1") Зафиксировано сбоев: {{ report.quality.errors }}
 
-      ui-box(title="Темы вопросов")
-        ul(class="space-y-1 text-sm")
-          li(v-for="t in report.topics" :key="t.topic") {{ t.topic }} — {{ t.count }}
+    ui-box(title="Кластеры вопросов без уверенного ответа" eyebrow="Очередь наполнения")
+      p(v-if="!report.unanswered.length" class="text-sm admin-muted") Неотвеченных вопросов за выбранный период нет.
+      div(v-else class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs")
+        article.admin-sage-card(
+          v-for="q in report.unanswered"
+          :key="q.question"
+          class="flex flex-col justify-between gap-3"
+        )
+          div(class="space-y-2")
+            div(class="flex items-start justify-between gap-2")
+              h3(class="font-bold text-sm text-[var(--admin-ink)] leading-snug break-anywhere") {{ q.question }}
+              span(class="px-2.5 py-0.5 rounded-full admin-pill-brand font-bold tabular-nums shrink-0") {{ q.count }} вопр.
+            p(class="admin-muted") Вопрос встречается в обращениях без уверенного ответа. Добавьте готовый ответ в FAQ или загрузите материал.
+          div(class="flex flex-wrap gap-2")
+            u-button(to="/faq" size="xs" color="primary" class="rounded-xl") Создать FAQ
+            u-button(to="/" size="xs" color="neutral" variant="outline" class="rounded-xl") Загрузить документ
 
-      ui-box(title="Популярные вопросы")
-        ol(class="space-y-1 text-sm list-decimal list-inside")
-          li(v-for="q in report.popular" :key="q.question") {{ q.question }} — {{ q.count }}
+    div(class="grid grid-cols-1 md:grid-cols-2 gap-4")
+      ui-box(title="Ответы оценены негативно" eyebrow="Дизлайки")
+        p(v-if="!report.disliked.length" class="text-sm admin-muted") Негативных оценок за период нет.
+        div(v-else class="space-y-2.5 text-xs")
+          div.admin-sage-card(
+            v-for="q in report.disliked"
+            :key="q.question"
+            class="flex items-start justify-between gap-3"
+          )
+            span(class="font-medium text-[var(--admin-ink)] break-anywhere") {{ q.question }}
+            span(class="px-2.5 py-0.5 rounded-full admin-pill-warn font-semibold tabular-nums shrink-0") 👎 {{ q.negative }} из {{ q.rated }}
 
-      ui-box(title="Без ответа — очередь наполнения")
-        ol(class="space-y-1 text-sm list-decimal list-inside")
-          li(v-for="q in report.unanswered" :key="q.question") {{ q.question }} — {{ q.count }}
+      ui-box(title="Темы вопросов" eyebrow="Распределение")
+        p(v-if="!report.topics.length" class="text-sm admin-muted") Тем за период не определено.
+        div(v-else class="space-y-2 text-xs")
+          div.admin-sage-row(
+            v-for="t in report.topics"
+            :key="t.topic"
+            class="px-3.5 py-2.5 flex items-center justify-between gap-2"
+          )
+            span(class="font-medium text-[var(--admin-ink)] break-anywhere") {{ t.topic }}
+            span(class="px-2.5 py-0.5 rounded-full admin-pill-brand font-bold tabular-nums shrink-0") {{ t.count }}
 
-      ui-box(title="Ответы оценены негативно")
-        ul(class="space-y-1 text-sm")
-          li(v-for="q in report.disliked" :key="q.question")
-            | {{ q.question }} — 👎 {{ q.negative }} из {{ q.rated }} оценок
+    ui-box(v-if="report.popular.length" title="Популярные вопросы" eyebrow="Топ запросов")
+      div(class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs")
+        div.admin-sage-row(
+          v-for="q in report.popular"
+          :key="q.question"
+          class="px-3.5 py-2.5 flex items-center justify-between gap-2"
+        )
+          span(class="font-medium text-[var(--admin-ink)] break-anywhere") {{ q.question }}
+          span(class="px-2.5 py-0.5 rounded-full admin-pill-brand font-bold tabular-nums shrink-0") {{ q.count }}
 </template>

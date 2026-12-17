@@ -80,30 +80,35 @@ const handleFileUpload = async (event: Event) => {
 </script>
 
 <template lang="pug">
-ui-box(:title="`Сокращения (${items.length})`")
-  div(class="admin-actions mb-3")
-    input(ref="fileInput" type="file" accept=".csv" class="hidden" @change="handleFileUpload")
-    u-button(
-      icon="i-heroicons-arrow-up-tray"
-      color="neutral"
-      variant="soft"
-      :loading="isUploading"
-      @click="triggerFileInput"
-    ) Загрузить CSV
-    u-button(icon="i-heroicons-plus" color="primary" @click="isCreateModalOpen = true") Добавить аббревиатуру
+ui-box
+  div(class="flex flex-wrap items-center justify-between gap-3 mb-4")
+    div
+      p.admin-eyebrow Словарь терминов
+      h2(class="text-lg font-semibold") Словарь сокращений ({{ items.length }})
+    div(class="admin-actions")
+      input(ref="fileInput" type="file" accept=".csv" class="hidden" @change="handleFileUpload")
+      u-button(
+        icon="i-heroicons-arrow-up-tray"
+        color="neutral"
+        variant="outline"
+        class="rounded-full"
+        :loading="isUploading"
+        @click="triggerFileInput"
+      ) Загрузить CSV
+      u-button(icon="i-heroicons-plus" color="primary" class="rounded-full font-semibold" @click="isCreateModalOpen = true") Добавить аббревиатуру
 
-  div(class="admin-toolbar")
+  div(class="admin-toolbar mb-4")
     u-input(v-model="search" icon="i-lucide-search" placeholder="Поиск" aria-label="Поиск по справочнику" class="w-full sm:max-w-sm")
-    u-button(color="neutral" variant="ghost" :loading="status === 'pending'" @click="() => refresh()") Обновить
+    u-button(color="neutral" variant="ghost" class="rounded-full" :loading="status === 'pending'" @click="() => refresh()") Обновить
 
   ui-empty-state(v-if="status === 'pending'" kind="loading" title="Загрузка справочника…")
   ui-empty-state(v-else-if="error" kind="error" title="Не удалось загрузить справочник")
-    u-button(color="neutral" variant="outline" @click="() => refresh()") Повторить
+    u-button(color="neutral" variant="outline" class="rounded-full" @click="() => refresh()") Повторить
   ui-empty-state(v-else-if="!items.length" title="Аббревиатур пока нет")
   ui-empty-state(v-else-if="!filteredItems.length" kind="no-results" title="Ничего не найдено")
-    u-button(color="neutral" variant="outline" @click="search = ''") Сбросить поиск
+    u-button(color="neutral" variant="outline" class="rounded-full" @click="search = ''") Сбросить поиск
 
-  div(v-else class="divide-y divide-default")
+  div(v-else class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3")
     abbrev-item(
       v-for="(item, index) in filteredItems"
       :key="item.id ?? index"

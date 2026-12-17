@@ -97,13 +97,13 @@ const chartOptions = computed<ChartOptions<"line">>(() => ({
 </script>
 
 <template lang="pug">
-ui-box(title="Количество запросов" class="w-full min-w-0")
+ui-box(title="Количество запросов" eyebrow="АКТИВНОСТЬ ПО ДНЯМ" class="w-full min-w-0")
   template(#right)
     u-button(icon="i-lucide-refresh-cw" aria-label="Обновить график" color="neutral" variant="ghost" :loading="status === 'pending'" @click="() => refresh()")
   ui-empty-state(v-if="error" kind="error" title="Не удалось загрузить статистику")
   ui-empty-state(v-else-if="status === 'pending'" kind="loading" title="Загрузка статистики…")
   ui-empty-state(v-else-if="!statsData?.buckets?.length" title="Нет данных за выбранный период")
-  div(v-else class="h-52 w-full")
+  div(v-else class="h-48 max-h-[195px] w-full")
     chart-line(v-if="chartData" :data="chartData" :options="chartOptions")
 
   div(class="mt-4 overflow-x-auto")

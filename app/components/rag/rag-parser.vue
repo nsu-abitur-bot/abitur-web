@@ -251,20 +251,20 @@ const editingText = computed({
 
 <template lang="pug">
 div(class="space-y-4")
-  div(class="space-y-3")
-    h3(class="text-sm font-semibold") Файлы
+  div(class="admin-sage-card space-y-3")
+    p.admin-eyebrow Файлы
     .admin-actions
       input(ref="uploadInput" type="file" multiple :accept="RAG_ACCEPTED_EXTENSIONS.join(',')" class="hidden" @change="handleFiles")
-      u-button(color="neutral" variant="outline" icon="i-lucide-upload" :loading="uploadingFiles" @click="uploadInput?.click()") Загрузить файлы
+      u-button(color="neutral" variant="outline" icon="i-lucide-upload" class="rounded-full" :loading="uploadingFiles" @click="uploadInput?.click()") Загрузить файлы
     p(class="text-xs admin-muted") До 10 МБ на файл. После обработки материал ожидает проверки редактором; CSV загружается как текст.
-    div(v-if="fileResults.length" role="status" class="mt-3 space-y-2")
-      ul(class="space-y-2")
+    div(v-if="fileResults.length" role="status" class="mt-3 space-y-2 text-xs")
+      ul(class="space-y-1.5")
         li(v-for="(result, index) in fileResults" :key="index" class="break-anywhere") {{ result }}
       p.admin-muted Проверьте результаты каждого файла. Материалы со статусом «Ожидает проверки» появятся в очереди.
-      nuxt-link(to="/rag/proposals" class="text-primary font-medium underline") Открыть очередь предложений
+      nuxt-link(to="/rag/proposals" class="admin-mono-code text-xs hover:underline inline-block") Открыть очередь предложений
   // Main Logic View
-  div(class="space-y-4 border-t border-default pt-5")
-    h3(class="text-sm font-semibold") Ссылки
+  div(class="admin-sage-card space-y-4")
+    p.admin-eyebrow Ссылки и текст
     // CSV Upload
     details(class="rag-csv space-y-3")
       summary(class="cursor-pointer text-sm admin-muted") Импорт ссылок из CSV
@@ -275,11 +275,12 @@ div(class="space-y-4")
             icon="i-heroicons-arrow-up-tray"
             color="neutral"
             variant="outline"
+            class="rounded-full"
             :loading="isCsvUploading"
             @click="triggerCsvUpload"
           ) Открыть CSV
 
-      p(class="text-xs text-gray-500") Формат CSV: Название, Ссылка, Комментарий
+      p(class="text-xs admin-muted") Формат CSV: Название, Ссылка, Комментарий
 
     // URL Input
     u-form-field(label="Ссылка — предпросмотр перед добавлением" class="w-full")
@@ -294,15 +295,17 @@ div(class="space-y-4")
         u-button(
           color="neutral"
           variant="outline"
+          class="rounded-full"
           :disabled="!url"
           @click="handleAdd"
         ) Загрузить
 
-    div(class="pt-2")
+    div(class="pt-1")
       u-button(
         color="neutral"
         variant="outline"
         icon="i-heroicons-document-plus"
+        class="rounded-full"
         @click="isManualMode = !isManualMode"
       ) {{ isManualMode ? "Скрыть ручное добавление" : "Добавить текст вручную" }}
 
@@ -338,6 +341,7 @@ div(class="space-y-4")
           u-button(
             variant="ghost"
             color="neutral"
+            class="rounded-full"
             :disabled="isManualProcessing"
             @click="resetManualForm"
           ) Отмена
@@ -345,6 +349,7 @@ div(class="space-y-4")
             color="neutral"
             variant="outline"
             icon="i-heroicons-sparkles"
+            class="rounded-full"
             :loading="isManualProcessing"
             :disabled="!manualText || isManualProcessing || isUploading"
             @click="handleManualPreprocess"
@@ -352,27 +357,28 @@ div(class="space-y-4")
           u-button(
             color="primary"
             icon="i-heroicons-cloud-arrow-up"
+            class="rounded-full font-semibold"
             :loading="isUploading"
             :disabled="!manualTitle || !manualText || isUploading || isManualProcessing"
             @click="handleManualUpload"
           ) Добавить в базу знаний
 
     // Pending List
-    div(v-if="pendingItems.length > 0" class="space-y-4 border-t pt-4 dark:border-gray-800")
+    div(v-if="pendingItems.length > 0" class="space-y-4 border-t border-default pt-4")
       div(class="flex items-center justify-between")
-        div(class="text-sm font-medium text-gray-500") Очередь документов ({{ pendingItems.length }})
-        u-button(variant="ghost" size="xs" color="neutral" @click="toggleAll") {{ selectedCount === pendingItems.length ? 'Снять выделение' : 'Выделить все' }}
+        div(class="text-sm font-semibold admin-muted") Очередь документов ({{ pendingItems.length }})
+        u-button(variant="ghost" size="xs" color="neutral" class="rounded-full" @click="toggleAll") {{ selectedCount === pendingItems.length ? 'Снять выделение' : 'Выделить все' }}
 
       // Parsing Progress Bar
-      div(v-if="parsingStats.done < parsingStats.total" class="space-y-1 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border dark:border-gray-800")
-        div(class="flex justify-between text-xs font-medium text-gray-600 dark:text-gray-300")
+      div(v-if="parsingStats.done < parsingStats.total" class="admin-sage-card space-y-1.5")
+        div(class="flex justify-between text-xs font-medium")
           span Предварительная обработка моделью (идет параллельная загрузка)...
           span {{ parsingStats.done }} / {{ parsingStats.total }}
         u-progress(:model-value="parsingStats.done" :max="parsingStats.total" color="primary" size="sm")
 
       // Indexing Progress Bar
-      div(v-if="indexingStats.total > 0 && indexingStats.done < indexingStats.total" class="space-y-1 bg-primary-50 dark:bg-primary-900/20 p-3 rounded-lg border border-primary-100 dark:border-primary-800/50")
-        div(class="flex justify-between text-xs font-medium text-primary-700 dark:text-primary-300")
+      div(v-if="indexingStats.total > 0 && indexingStats.done < indexingStats.total" class="admin-sage-card space-y-1.5")
+        div(class="flex justify-between text-xs font-medium admin-mono-code")
           span Загрузка обработанных документов в базу знаний...
           span {{ indexingStats.done }} / {{ indexingStats.total }}
         u-progress(:model-value="indexingStats.done" :max="indexingStats.total" color="primary" size="sm")
@@ -381,8 +387,8 @@ div(class="space-y-4")
         div(
           v-for="(item, index) in pendingItems"
           :key="index"
-          class="flex flex-col gap-2 p-3 rounded-lg border dark:border-gray-800 transition-colors bg-gray-50 dark:bg-gray-800/50"
-          :class="[selectedIndicesSet.has(index) ? 'border-l-2 border-l-primary-500 border-t-primary-100 border-r-primary-100 border-b-primary-100 dark:border-primary-800' : 'border-transparent']"
+          class="admin-sage-card flex flex-col gap-2"
+          :class="[selectedIndicesSet.has(index) ? 'border-l-4 border-l-primary-500' : '']"
         )
           div(class="flex items-center gap-3")
             u-checkbox(
@@ -405,10 +411,10 @@ div(class="space-y-4")
               div(class="min-w-0 flex-1")
                 div(class="text-sm font-semibold truncate flex items-center gap-2")
                   | {{ item.title }}
-                  span(v-if="item.status === 'success'" class="text-[10px] px-1.5 py-0.5 rounded bg-success-100 text-success-700 dark:bg-success-900/30 dark:text-success-400 font-normal shrink-0") Ожидает загрузки
-                  span(v-if="item.status === 'queued'" class="text-xs font-normal text-warning-600 shrink-0") В очереди
-                  span(v-if="item.status === 'indexed'" class="text-[10px] px-1.5 py-0.5 rounded bg-success-50 text-success-600 dark:bg-success-900/10 dark:text-success-500 font-normal shrink-0") Загружено
-                div(class="text-[10px] text-gray-500 truncate" :title="item.url") {{ item.url }}
+                  span(v-if="item.status === 'success'" class="admin-pill-brand text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0") Ожидает загрузки
+                  span(v-if="item.status === 'queued'" class="admin-pill-warn text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0") В очереди
+                  span(v-if="item.status === 'indexed'" class="admin-pill-brand text-[10px] px-2 py-0.5 rounded-full font-semibold shrink-0") Загружено
+                div(class="text-[11px] admin-mono-code truncate" :title="item.url") {{ item.url }}
 
             div(class="flex items-center gap-1 shrink-0")
               u-button(
@@ -417,6 +423,7 @@ div(class="space-y-4")
                 variant="ghost"
                 size="lg"
                 color="neutral"
+                class="rounded-full"
                 title="Посмотреть результат"
                 @click="openEditor(index)"
               )
@@ -425,6 +432,7 @@ div(class="space-y-4")
                 variant="ghost"
                 size="lg"
                 color="error"
+                class="rounded-full"
                 @click="removeItem(index)"
               )
 
@@ -432,12 +440,12 @@ div(class="space-y-4")
             | {{ item.error }}
 
     // Action Button
-    div(v-if="pendingItems.length" class="pt-4 border-t dark:border-gray-800 flex justify-end")
+    div(v-if="pendingItems.length" class="pt-4 border-t border-default flex justify-end")
       u-button(
         color="primary"
         variant="solid"
         size="md"
-        class="font-medium"
+        class="rounded-full font-semibold"
         :loading="isUploading"
         :disabled="selectedCount === 0 || isUploading"
         @click="handleConfirmUpload"
@@ -466,5 +474,5 @@ div(class="space-y-4")
 
     template(#footer)
       div(class="flex justify-end gap-3 w-full")
-        u-button(variant="ghost" color="neutral" @click="closeEditor") Назад к списку
+        u-button(variant="ghost" color="neutral" class="rounded-full" @click="closeEditor") Назад к списку
 </template>

@@ -145,17 +145,18 @@ const goForward = () => {
 </script>
 
 <template lang="pug">
-ui-page(title="Обратная связь")
+ui-page(title="Обратная связь" eyebrow="Триаж качества")
   template(#actions)
     u-button(
       icon="i-heroicons-arrow-path"
       color="neutral"
       variant="soft"
+      class="rounded-full"
       :loading="status === 'pending'"
       @click="() => refresh()"
     ) Обновить
 
-  ui-box(title="Фильтры")
+  ui-box(title="Фильтры" eyebrow="Отбор обращений")
     div(class="feedback-filters")
       u-form-field(label="Статус")
         u-select(v-model="statusFilter" :items="statusOptions" class="w-full")
@@ -167,31 +168,49 @@ ui-page(title="Обратная связь")
 
   p(v-if="filterError" role="alert" class="text-error text-sm") {{ filterError }}
 
-  ui-box(:title="`Обращения (${total})`")
+  ui-box(v-if="(status === 'pending' && !reports.length) || error || !reports.length" :title="`Обращения (${total})`")
     ui-empty-state(v-if="status === 'pending' && !reports.length" kind="loading" title="Загрузка обращений…")
     ui-empty-state(v-else-if="error" kind="error" title="Не удалось загрузить обращения")
       u-button(color="neutral" variant="outline" @click="() => refresh()") Повторить
-    ui-empty-state(v-else-if="!reports.length" :kind="hasFilters ? 'no-results' : 'empty'" :title="hasFilters ? 'Ничего не найдено' : offset ? 'На этой странице обращений нет' : 'Обращений пока нет'")
+    ui-empty-state(v-else :kind="hasFilters ? 'no-results' : 'empty'" :title="hasFilters ? 'Ничего не найдено' : offset ? 'На этой странице обращений нет' : 'Обращений пока нет'")
       u-button(v-if="hasFilters" color="neutral" variant="outline" @click="resetFilters") Сбросить фильтры
 
-    div(v-else class="divide-y divide-gray-100 dark:divide-gray-800")
-      div(v-for="report in reports" :key="report.id" class="py-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between")
-        div(class="min-w-0 space-y-2")
+  template(v-else)
+    div(class="flex flex-wrap items-center justify-between gap-2")
+      h2(class="text-base font-semibold") Обращения ({{ total }})
+      span(class="text-xs admin-muted tabular-nums") Страница {{ page }}
+
+    div(class="space-y-3")
+      article(
+        v-for="report in reports"
+        :key="report.id"
+        class="admin-panel space-y-2.5 text-xs"
+      )
+        div(class="flex flex-wrap items-center justify-between gap-2")
           div(class="flex flex-wrap items-center gap-2")
-            u-badge(:color="getStatusMeta(report.status).color" variant="subtle")
-              | {{ getStatusMeta(report.status).label }}
-            span(class="text-xs text-gray-500") {{ `#${report.id}` }}
-            span(class="text-xs text-gray-500") Пользователь {{ report.user_id }}
-            span(class="text-xs text-gray-500") {{ formatDate(report.created_at) }}
-          p(class="text-sm text-gray-900 dark:text-gray-100 pre-wrap-anywhere") {{ report.comment }}
-          p(v-if="report.question" class="text-xs text-gray-500 line-clamp-2 break-anywhere") Вопрос: {{ report.question }}
-        div(class="flex shrink-0 gap-2")
-          u-button(color="neutral" variant="soft" size="sm" @click="openDetails(report.id)") Детали
+            span(
+              class="px-2.5 py-0.5 rounded-full font-semibold"
+              :class="report.status === 'reviewed' ? 'admin-pill-brand' : report.status === 'open' ? 'admin-pill-warn' : 'border border-[var(--admin-rule)] bg-[var(--admin-canvas)] admin-muted'"
+            ) {{ getStatusMeta(report.status).label }}
+            span(
+              v-if="report.channel"
+              class="px-2 py-0.5 rounded-full border border-[var(--admin-rule)] bg-[var(--admin-canvas)] font-medium"
+            ) {{ report.channel }}
+            span(class="admin-muted tabular-nums") {{ `#${report.id}` }}
+            span(class="admin-muted tabular-nums") Пользователь {{ report.user_id }}
+          span(class="admin-muted tabular-nums") {{ formatDate(report.created_at) }}
+        p(class="font-bold text-sm text-[var(--admin-ink)] pre-wrap-anywhere") {{ report.comment }}
+        div(
+          v-if="report.question"
+          class="p-3 rounded-xl border border-[var(--admin-rule)] bg-[var(--admin-canvas)] admin-muted line-clamp-2 break-anywhere"
+        ) Вопрос: {{ report.question }}
+        div(class="flex flex-wrap gap-2 pt-1")
+          u-button(color="neutral" variant="outline" size="sm" class="rounded-xl" @click="openDetails(report.id)") Детали
           u-button(
             v-if="report.status !== 'reviewed'"
-            color="success"
-            variant="soft"
+            color="primary"
             size="sm"
+            class="rounded-xl"
             :loading="isUpdatingStatus"
             @click="updateStatus(report.id, 'reviewed')"
           ) Проверено
@@ -200,15 +219,16 @@ ui-page(title="Обратная связь")
             color="neutral"
             variant="soft"
             size="sm"
+            class="rounded-xl"
             :loading="isUpdatingStatus"
             @click="updateStatus(report.id, 'ignored')"
           ) Игнорировать
 
-    div(class="mt-6 flex items-center justify-between text-sm text-gray-500")
+    div(class="flex items-center justify-between text-sm admin-muted")
       span Страница {{ page }}
       div(class="flex gap-2")
-        u-button(color="neutral" variant="soft" size="sm" :disabled="!canGoBack" @click="goBack") Назад
-        u-button(color="neutral" variant="soft" size="sm" :disabled="!canGoForward" @click="goForward") Вперед
+        u-button(color="neutral" variant="soft" size="sm" class="rounded-xl" :disabled="!canGoBack" @click="goBack") Назад
+        u-button(color="neutral" variant="soft" size="sm" class="rounded-xl" :disabled="!canGoForward" @click="goForward") Вперед
 
   ui-detail-dialog(v-model:open="isDetailsOpen" title="Обращение обратной связи" size="regular")
     template(#default)

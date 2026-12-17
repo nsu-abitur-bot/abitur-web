@@ -440,6 +440,11 @@
   font-weight: 700;
   letter-spacing: 0.13em;
   text-transform: uppercase;
+  color: var(--admin-primary);
+}
+
+.admin-hero-brand .admin-eyebrow {
+  color: rgb(255 255 255 / 85%);
 }
 
 .admin-sage-row {
@@ -454,6 +459,24 @@
   border-color: color-mix(in srgb, var(--admin-primary) 35%, var(--admin-rule));
 }
 
+.admin-sage-card {
+  padding: 16px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 16px;
+  background: var(--admin-canvas);
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 180ms ease;
+}
+
+.admin-sage-card-interactive {
+  cursor: pointer;
+}
+
+.admin-sage-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--admin-primary) 38%, var(--admin-rule));
+  box-shadow: var(--admin-shadow-hover);
+}
+
 .admin-pill-warn {
   background: #fef7e6;
   color: #946200;
@@ -466,6 +489,57 @@
 
 .admin-pill-brand {
   background: var(--admin-selection);
+  color: var(--admin-primary);
+}
+
+.admin-pill-danger {
+  background: rgb(165 40 40 / 12%);
+  color: #a52828;
+}
+
+.dark .admin-pill-danger {
+  background: rgb(239 68 68 / 16%);
+  color: #f87171;
+}
+
+.admin-pill-filter {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 999px;
+  background: var(--admin-canvas);
+  color: var(--admin-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.admin-pill-filter:hover {
+  color: var(--admin-ink);
+  border-color: color-mix(in srgb, var(--admin-primary) 35%, var(--admin-rule));
+}
+
+.admin-pill-filter.is-active {
+  background: var(--admin-selection);
+  border-color: color-mix(in srgb, var(--admin-primary) 40%, var(--admin-rule));
+  color: var(--admin-primary);
+  font-weight: 600;
+}
+
+.admin-kpi-value {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-mono-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
   color: var(--admin-primary);
 }
 

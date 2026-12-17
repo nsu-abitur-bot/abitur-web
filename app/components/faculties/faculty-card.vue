@@ -17,6 +17,18 @@ const emit = defineEmits<{
 
 const programs = computed(() => props.faculty.programs ?? [])
 
+function programsLabel(count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) {
+    return "программа"
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
+    return "программы"
+  }
+  return "программ"
+}
+
 const toast = useToast()
 
 const isEditing = ref(false)
@@ -126,7 +138,7 @@ const onCreateProgram = async () => {
 </script>
 
 <template lang="pug">
-div(class="admin-panel p-4" :class="{ 'opacity-70': !faculty.is_active }")
+article(class="admin-panel p-5 flex flex-col gap-3" :class="{ 'opacity-70': !faculty.is_active }")
   ui-form-dialog(v-model:open="isEditing" title="Редактирование факультета")
     template(#body)
       u-form(:state="facultyState" class="space-y-3" @submit="onSaveFaculty")
@@ -138,57 +150,54 @@ div(class="admin-panel p-4" :class="{ 'opacity-70': !faculty.is_active }")
         div.admin-modal-form-actions(class="flex items-center justify-between gap-3")
           div(class="flex items-center gap-2")
             u-switch(v-model="facultyState.is_active")
-            span(class="text-xs text-gray-500") Активен
+            span(class="text-xs admin-muted") Активен
           div(class="flex gap-2")
             u-button(color="neutral" variant="soft" :disabled="isSavingFaculty" @click="isEditing = false") Отмена
             u-button(type="submit" color="primary" :loading="isSavingFaculty") Сохранить
 
-  div
-    div(class="flex items-start gap-3")
-      div(class="flex-1 min-w-0")
-        div(class="flex items-center gap-2 flex-wrap")
-          h3(class="text-sm font-semibold text-gray-900 dark:text-white") {{ faculty.name }}
-          u-badge(v-if="!faculty.is_active" color="warning" variant="subtle" size="sm") Выключен
-        div(v-if="faculty.aliases?.length" class="flex flex-wrap gap-1 mt-1")
-          u-badge(
-            v-for="alias in faculty.aliases"
-            :key="alias"
-            color="primary"
-            variant="subtle"
-            size="sm"
-            class="font-mono"
-          ) {{ alias }}
-      div(class="flex gap-1 shrink-0")
-        u-button(aria-label="Редактировать" icon="i-heroicons-pencil-square" color="neutral" variant="ghost" size="sm" @click="startEdit")
-        u-modal(
-          title="Удаление факультета"
-          description="Факультет будет удалён вместе со всеми его направлениями. Это действие нельзя отменить."
-        )
-          u-button(aria-label="Удалить" icon="i-heroicons-trash" color="error" variant="ghost" size="sm")
-          template(#footer="{ close }")
-            div(class="flex justify-end gap-2 w-full")
-              u-button(color="neutral" variant="ghost" @click="close") Отмена
-              u-button(color="error" @click="onDeleteFaculty(); close()") Удалить
+  div(class="flex items-start justify-between gap-2")
+    div(class="flex-1 min-w-0")
+      p.admin-eyebrow {{ programs.length }} {{ programsLabel(programs.length) }}
+      h3(class="font-bold text-base leading-snug mt-1 break-words") {{ faculty.name }}
+      div(v-if="!faculty.is_active || faculty.aliases?.length" class="flex flex-wrap gap-1.5 mt-2")
+        span(v-if="!faculty.is_active" class="px-2 py-0.5 rounded-full text-[11px] font-semibold admin-pill-warn") Выключен
+        span(
+          v-for="alias in faculty.aliases"
+          :key="alias"
+          class="px-2 py-0.5 rounded-full text-[11px] admin-pill-brand admin-mono-code"
+        ) {{ alias }}
+    div(class="flex gap-1 shrink-0")
+      u-button(aria-label="Редактировать" icon="i-heroicons-pencil-square" color="neutral" variant="ghost" size="sm" @click="startEdit")
+      u-modal(
+        title="Удаление факультета"
+        description="Факультет будет удалён вместе со всеми его направлениями. Это действие нельзя отменить."
+      )
+        u-button(aria-label="Удалить" icon="i-heroicons-trash" color="error" variant="ghost" size="sm")
+        template(#footer="{ close }")
+          div(class="flex justify-end gap-2 w-full")
+            u-button(color="neutral" variant="ghost" @click="close") Отмена
+            u-button(color="error" @click="onDeleteFaculty(); close()") Удалить
 
-  div(class="mt-4 space-y-2")
-    div(class="flex items-center justify-between")
-      span(class="text-sm font-medium text-gray-600 dark:text-gray-400") Направления подготовки ({{ programs.length }})
+  div(class="space-y-2 pt-3 border-t border-[var(--admin-rule)]")
+    div(class="flex items-center justify-between gap-2")
+      span(class="text-xs font-medium admin-muted") Направления подготовки
       u-button(
         icon="i-heroicons-plus"
         color="primary"
         variant="soft"
-        size="sm"
+        size="xs"
         @click="isAddingProgram = true"
       ) Добавить направление
 
     ui-empty-state(v-if="!programs.length && !isAddingProgram" title="Направлений пока нет")
 
-    faculties-program-row(
-      v-for="program in programs"
-      :key="program.id"
-      :program="program"
-      @changed="emit('changed')"
-    )
+    div(v-else class="space-y-1.5")
+      faculties-program-row(
+        v-for="program in programs"
+        :key="program.id"
+        :program="program"
+        @changed="emit('changed')"
+      )
 
     ui-form-dialog(v-model:open="isAddingProgram" title="Новое направление")
       template(#body)

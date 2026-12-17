@@ -77,7 +77,7 @@ const onDelete = async () => {
 </script>
 
 <template lang="pug">
-div(class="border-t border-default py-3" :class="{ 'opacity-60': !program.is_active }")
+div.admin-sage-card(class="!p-2.5 !rounded-xl" :class="{ 'opacity-60': !program.is_active }")
   ui-form-dialog(v-model:open="isEditing" title="Редактирование направления")
     template(#body)
       u-form(:state="state" class="space-y-3" @submit="onSave")
@@ -91,25 +91,25 @@ div(class="border-t border-default py-3" :class="{ 'opacity-60': !program.is_act
         div.admin-modal-form-actions(class="flex items-center justify-between gap-3")
           div(class="flex items-center gap-2")
             u-switch(v-model="state.is_active")
-            span(class="text-xs text-gray-500") Активно
+            span(class="text-xs admin-muted") Активно
           div(class="flex gap-2")
             u-button(color="neutral" variant="soft" :disabled="isSaving" @click="isEditing = false") Отмена
             u-button(type="submit" color="primary" :loading="isSaving") Сохранить
 
-  div( class="flex items-center gap-3")
+  div(class="flex items-center justify-between gap-2")
     div(class="flex-1 min-w-0")
-      div(class="flex items-center gap-2 flex-wrap")
-        span(class="text-sm font-medium text-gray-800 dark:text-gray-200") {{ program.name }}
-        u-badge(color="neutral" variant="subtle" size="sm") {{ educationLevelLabel(program.level) }}
-        u-badge(v-if="program.code" color="info" variant="subtle" size="sm" class="font-mono") {{ program.code }}
-        u-badge(v-if="!program.is_active" color="warning" variant="subtle" size="sm") Выключено
-    div(class="flex gap-1 shrink-0")
-      u-button(aria-label="Редактировать" icon="i-heroicons-pencil-square" color="neutral" variant="ghost" size="sm" @click="startEdit")
+      div(class="text-xs font-semibold leading-snug break-words") {{ program.name }}
+      div(class="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]")
+        span(class="admin-muted") {{ educationLevelLabel(program.level) }}
+        span(v-if="program.code" class="admin-mono-code") {{ program.code }}
+        span(v-if="!program.is_active" class="px-1.5 py-0.5 rounded-full font-semibold admin-pill-warn") Выключено
+    div(class="flex gap-0.5 shrink-0")
+      u-button(aria-label="Редактировать" icon="i-heroicons-pencil-square" color="neutral" variant="ghost" size="xs" @click="startEdit")
       u-modal(
         title="Удаление направления"
         description="Вы уверены, что хотите удалить это направление? Это действие нельзя отменить."
       )
-        u-button(aria-label="Удалить" icon="i-heroicons-trash" color="error" variant="ghost" size="sm")
+        u-button(aria-label="Удалить" icon="i-heroicons-trash" color="error" variant="ghost" size="xs")
         template(#footer="{ close }")
           div(class="flex justify-end gap-2 w-full")
             u-button(color="neutral" variant="ghost" @click="close") Отмена

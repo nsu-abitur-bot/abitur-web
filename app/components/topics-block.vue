@@ -103,10 +103,11 @@ const chartOptions = computed<ChartOptions<"doughnut">>(() => ({
 </script>
 
 <template lang="pug">
-ui-box(title="Популярные темы" class="w-full min-w-0")
+ui-box(title="Популярные темы" eyebrow="ТОП ТЕМ" class="w-full min-w-0")
   template(#right)
     u-button(
       icon="i-heroicons-arrow-path"
+      aria-label="Обновить темы"
       color="neutral"
       variant="soft"
       size="sm"
@@ -117,17 +118,17 @@ ui-box(title="Популярные темы" class="w-full min-w-0")
   ui-empty-state(v-if="error" kind="error" title="Не удалось загрузить статистику тем")
   ui-empty-state(v-else-if="status === 'pending'" kind="loading" title="Загрузка статистики…")
   ui-empty-state(v-else-if="!chartData" title="Нет данных по темам")
-  div(v-else class="h-52 w-full")
+  div(v-else class="h-48 max-h-[195px] w-full")
     chart-doughnut(:data="chartData" :options="chartOptions")
 
-  div(v-if="topicsData.length" class="mt-4 space-y-2")
+  div(v-if="topicsData.length" class="mt-4 space-y-1.5")
     div(
       v-for="item in topicsData"
       :key="item.id"
-      class="flex items-center justify-between text-sm text-gray-700 dark:text-gray-300"
+      class="flex items-center justify-between gap-3 px-3 py-1.5 rounded-xl bg-[var(--admin-canvas)] border border-[var(--admin-rule)] text-xs"
     )
-      div(class="flex items-center gap-2")
-        span(class="inline-block w-3 h-3 rounded-full" :style="`background-color: ${item.color}`")
-        span {{ item.label }}
-      span(class="text-gray-500 dark:text-gray-400") {{ item.value }}
+      div(class="flex items-center gap-2 min-w-0")
+        span(class="inline-block w-2.5 h-2.5 rounded-full shrink-0" :style="`background-color: ${item.color}`")
+        span(class="truncate font-medium") {{ item.label }}
+      span(class="admin-muted font-semibold tabular-nums shrink-0") {{ item.value }}
 </template>

@@ -52,7 +52,7 @@ const addFaculty = async () => {
 </script>
 
 <template lang="pug">
-ui-page(title="Факультеты и направления")
+ui-page(title="Факультеты и направления" eyebrow="Справочник приёма")
   template(#actions)
     u-button(icon="i-lucide-plus" @click="showCreate = true") Добавить факультет
   div(class="space-y-4")
@@ -76,7 +76,7 @@ ui-page(title="Факультеты и направления")
       u-button(color="neutral" variant="outline" @click="() => refresh()") Повторить
     ui-empty-state(v-else-if="!faculties.length" title="Факультетов пока нет")
 
-    div(v-else class="space-y-4")
+    div(v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start")
       faculties-faculty-card(
         v-for="faculty in faculties"
         :key="faculty.id"

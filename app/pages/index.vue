@@ -13,10 +13,10 @@ watch(() => parserStore.uploadingFiles, (uploading, wasUploading) => {
 </script>
 
 <template lang="pug">
-ui-page(title="Материалы")
+ui-page(title="Материалы" eyebrow="База знаний · LightRAG")
   template(#actions)
-    u-button(icon="i-lucide-refresh-cw" color="neutral" variant="outline" aria-label="Обновить материалы" @click="refreshTrigger++") Обновить
-    u-button(icon="i-lucide-plus" @click="adding = true") Добавить материал
+    u-button(icon="i-lucide-refresh-cw" color="neutral" variant="outline" class="rounded-full" aria-label="Обновить материалы" @click="refreshTrigger++") Обновить
+    u-button(icon="i-lucide-plus" class="rounded-full font-semibold" @click="adding = true") Добавить материал
   ui-form-dialog(v-model:open="adding" title="Добавить материал")
     template(#body)
       rag-parser(@success="refreshTrigger++")
