@@ -173,24 +173,24 @@ test("charts read semantic colors without pinning the global theme", async ({ pa
   // A legend alone must not count as a rendered data chart.
   const dataPixels = () => page.locator("canvas").nth(2).evaluate((canvas: HTMLCanvasElement) => {
     const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data
-    let purple = 0
+    let brand = 0
     for (let index = 0; index < pixels.length; index += 4) {
-      if (pixels[index]! < 120 && pixels[index + 1]! < 120 && pixels[index + 2]! > 130 && pixels[index + 3]! > 200) {
-        purple++
+      if (pixels[index + 1]! > 110 && pixels[index + 1]! > pixels[index]! && pixels[index + 1]! > pixels[index + 2]! && pixels[index + 3]! > 200) {
+        brand++
       }
     }
-    return purple
+    return brand
   })
   await expect.poll(dataPixels).toBeGreaterThan(1000)
   await page.screenshot({ path: testInfo.outputPath("stats-light.png"), fullPage: true })
   const ruleColor = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--admin-rule").trim())
-  await expect.poll(ruleColor).toBe("#e2e5ec")
+  await expect.poll(ruleColor).toBe("#dfe5dc")
   await page.getByRole("button", { name: "Переключиться на тёмный режим" }).click()
-  await expect.poll(ruleColor).toBe("#343a49")
+  await expect.poll(ruleColor).toBe("#29332b")
   await expect.poll(dataPixels).toBeGreaterThan(1000)
   expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--admin-rule"))).toBe("")
   await page.getByRole("button", { name: "Переключиться на светлый режим" }).click()
-  await expect.poll(ruleColor).toBe("#e2e5ec")
+  await expect.poll(ruleColor).toBe("#dfe5dc")
 })
 
 for (const mobile of [false, true]) {
