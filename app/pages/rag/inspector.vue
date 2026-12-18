@@ -3,8 +3,8 @@ import { debugRagQuery } from "~/services/rag-debug"
 import type { RagDebugMode, RagDebugQueryResponse } from "~/types/rag-debug"
 import { RAG_DEBUG_MODES } from "~/types/rag-debug"
 
-const { isAdmin } = useRole()
-const toast = useToast()
+const { isAdmin, loading: roleLoading } = useRole()
+const { showToast } = useJournalToast()
 
 const route = useRoute()
 const question = ref(typeof route.query.q === "string" ? route.query.q : "")
@@ -13,12 +13,7 @@ const mode = ref<RagDebugMode>("hybrid")
 const isLoading = ref(false)
 const result = ref<RagDebugQueryResponse | null>(null)
 
-const modeOptions: { label: string, value: RagDebugMode }[] = RAG_DEBUG_MODES.map(value => ({
-  label: value,
-  value,
-}))
-
-const handleRun = async () => {
+async function handleRun() {
   if (!question.value.trim() || !isAdmin.value || isLoading.value) {
     return
   }
@@ -33,158 +28,277 @@ const handleRun = async () => {
     })
   } catch {
     queryError.value = "Не удалось выполнить запрос. Вопрос сохранён; попробуйте ещё раз."
-    toast.add({ title: "Ошибка", description: "Не удалось выполнить запрос", color: "error" })
+    showToast("Не удалось выполнить запрос к инспектору RAG")
   } finally {
     isLoading.value = false
   }
 }
 
-const formatScore = (score: number | null | undefined) => {
+function formatScore(score: number | null | undefined) {
   if (score === null || score === undefined) {
     return "—"
   }
   return score.toFixed(4)
 }
 
-const getChunkLabel = (chunk: RagDebugQueryResponse["chunks"][number]) => {
+function getChunkLabel(chunk: RagDebugQueryResponse["chunks"][number]) {
   return chunk.source_url || chunk.file_path || `Чанк №${chunk.index}`
 }
 </script>
 
-<template lang="pug">
-ui-page(title="Инспектор RAG" description="Поиск и генерация ответа моделью. Диагностика RAG без полного пути бота; запрос может расходовать токены.")
-  u-alert(
-    v-if="!isAdmin"
-    color="warning"
-    variant="soft"
-    icon="i-heroicons-lock-closed"
-    title="Только для администраторов"
-    description="Раздел доступен только администраторам."
-  )
+<template>
+  <div class="space-y-4 anim-stagger">
+    <!-- Query Card -->
+    <div class="j-card p-5 space-y-3">
+      <div>
+        <div class="eyebrow c-brand">
+          ИНСПЕКТОР RAG
+        </div>
+        <h1 class="text-2xl font-bold editorial-title c-ink mt-0.5">
+          Отладка поиска по базе знаний
+        </h1>
+        <p class="text-xs c-muted mt-1">
+          Поиск и генерация ответа моделью LightRAG без полного пути бота; запрос может расходовать токены.
+        </p>
+      </div>
 
-  template(v-else)
-    ui-box(title="Запрос")
-      div(class="space-y-4")
-        u-form-field(label="Вопрос")
-          u-textarea(
-            v-model="question"
-            :rows="3"
-            placeholder="Введите вопрос для проверки..."
-            class="w-full"
-            @keydown.ctrl.enter="handleRun"
-            @keydown.meta.enter="handleRun"
-          )
-        div(class="flex items-end gap-3 flex-wrap")
-          u-form-field(label="Режим" class="min-w-40")
-            u-select(v-model="mode" :items="modeOptions" value-key="value" label-key="label")
-          u-button(
-            color="primary"
-            icon="i-heroicons-play"
-            :loading="isLoading"
-            :disabled="!question.trim()"
-            @click="handleRun"
-          ) Выполнить
-        p(class="text-xs text-gray-500 dark:text-gray-400")
-          | Сравните, появляются ли чанки документа в разных режимах (например, hybrid и mix).
+      <div v-if="!roleLoading && !isAdmin" class="p-3.5 rounded-2xl border c-border c-warn-pill text-xs font-medium">
+        Раздел доступен только администраторам.
+      </div>
 
-    ui-empty-state(v-if="queryError" kind="error" :title="queryError")
+      <form v-else class="space-y-3" @submit.prevent="handleRun">
+        <textarea
+          v-model="question"
+          rows="3"
+          placeholder="Введите вопрос для проверки (например: Сколько баллов нужно на ПМИ ММФ?)…"
+          aria-label="Вопрос для инспектора RAG"
+          class="m-input w-full px-4 py-2.5 text-xs leading-relaxed"
+          @keydown.ctrl.enter.prevent="handleRun"
+          @keydown.meta.enter.prevent="handleRun"
+        />
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label for="rag-debug-mode" class="c-muted font-medium">Режим:</label>
+            <select
+              id="rag-debug-mode"
+              v-model="mode"
+              class="m-input px-3 py-1.5 text-xs font-mono"
+            >
+              <option v-for="m in RAG_DEBUG_MODES" :key="m" :value="m">
+                {{ m }}
+              </option>
+            </select>
+            <span class="c-muted hidden sm:inline">Сравните выдачу в режимах hybrid и mix.</span>
+          </div>
+          <button
+            type="submit"
+            class="px-5 py-2 rounded-full text-xs font-semibold c-brand-btn cursor-pointer disabled:opacity-50"
+            :disabled="!question.trim() || isLoading || !isAdmin"
+          >
+            {{ isLoading ? "Выполнение…" : "Выполнить" }}
+          </button>
+        </div>
+      </form>
+    </div>
 
-    ui-empty-state(v-if="isLoading" kind="loading" title="Выполнение запроса…")
+    <!-- Error / Loading -->
+    <div v-if="queryError" role="alert" class="j-card p-5 c-danger-pill text-xs font-medium flex flex-wrap items-center justify-between gap-3">
+      <span>{{ queryError }}</span>
+      <button
+        type="button"
+        class="px-3.5 py-1.5 rounded-xl border c-border c-surface c-ink cursor-pointer"
+        @click="handleRun"
+      >
+        Повторить
+      </button>
+    </div>
 
-    template(v-else-if="result")
-      ui-box(title="Ответ модели")
-        div(class="pre-wrap-anywhere text-sm text-gray-800 dark:text-gray-200 leading-relaxed") {{ result.answer || "—" }}
+    <div v-else-if="isLoading" class="j-card p-6 text-center text-xs c-muted">
+      Выполнение запроса к LightRAG…
+    </div>
 
-      ui-box(title="Параметры поиска")
-        div(class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm")
-          div(class="admin-detail p-3")
-            div(class="text-xs text-gray-500") Режим
-            div(class="font-medium") {{ result.settings.mode }}
-          div(class="admin-detail p-3")
-            div(class="text-xs text-gray-500") chunk_top_k
-            div(class="font-medium") {{ result.settings.chunk_top_k ?? "—" }}
-          div(class="admin-detail p-3")
-            div(class="text-xs text-gray-500") top_k
-            div(class="font-medium") {{ result.settings.top_k ?? "—" }}
-          div(class="admin-detail p-3")
-            div(class="text-xs text-gray-500") enable_rerank
-            div(class="font-medium") {{ result.settings.enable_rerank === null ? "—" : (result.settings.enable_rerank ? "да" : "нет") }}
-          div(class="admin-detail p-3")
-            div(class="text-xs text-gray-500") min_rerank_score
-            div(class="font-medium") {{ result.settings.min_rerank_score ?? "—" }}
+    <!-- 1-to-1 Magazine Split Card Layout -->
+    <div v-else-if="result" class="grid grid-cols-1 md:grid-cols-12 gap-4">
+      <!-- Left 5 cols: Diagnostics, Answer, Entities & Relations -->
+      <div class="md:col-span-5 j-card p-5 space-y-3">
+        <div class="eyebrow c-brand">
+          ДИАГНОСТИКА И СУЩНОСТИ
+        </div>
+        <h2 class="font-bold text-base c-ink break-anywhere">
+          {{ result.question }}
+        </h2>
+        <div class="text-xs c-muted">
+          Диагностика: <b class="c-brand">{{ result.settings.mode }}</b> · {{ result.chunks.length }} фрагментов · {{ result.entities.length }} сущностей
+        </div>
 
-      ui-box(:title="`Найденные чанки (${result.chunks.length})`")
-        ui-empty-state(v-if="!result.chunks.length" kind="no-results" title="Чанки не найдены")
-        div(v-else class="space-y-2")
-          details(
-            v-for="chunk in result.chunks"
-            :key="chunk.index"
-            class="border-b border-default overflow-hidden"
-          )
-            summary(class="cursor-pointer select-none px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50")
-              div(class="flex items-center justify-between gap-3 flex-wrap")
-                div(class="flex items-center gap-2 min-w-0")
-                  u-badge(color="neutral" variant="subtle" size="xs") №{{ chunk.index }}
-                  a(
-                    v-if="chunk.source_url"
-                    :href="chunk.source_url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-sm text-primary-600 hover:underline break-anywhere min-w-0"
-                    :title="chunk.source_url"
-                    @click.stop
-                  ) {{ chunk.source_url }}
-                  span(v-else class="text-sm text-gray-700 dark:text-gray-300 break-anywhere min-w-0" :title="getChunkLabel(chunk)") {{ getChunkLabel(chunk) }}
-                u-badge(color="primary" variant="subtle" size="xs") rerank: {{ formatScore(chunk.rerank_score) }}
-            div(class="px-4 pb-4 pt-1 border-t border-gray-100 dark:border-gray-800")
-              div(v-if="chunk.file_path" class="text-[11px] text-gray-400 mb-2 break-anywhere") {{ chunk.file_path }}
-              div(class="pre-wrap-anywhere text-sm text-gray-700 dark:text-gray-300") {{ chunk.content }}
+        <!-- Retrieval settings -->
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="p-2.5 rounded-xl c-paper border c-border">
+            <div class="c-muted">
+              chunk_top_k
+            </div>
+            <div class="font-mono font-bold c-ink tabular">
+              {{ result.settings.chunk_top_k ?? "—" }}
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl c-paper border c-border">
+            <div class="c-muted">
+              top_k
+            </div>
+            <div class="font-mono font-bold c-ink tabular">
+              {{ result.settings.top_k ?? "—" }}
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl c-paper border c-border">
+            <div class="c-muted">
+              enable_rerank
+            </div>
+            <div class="font-mono font-bold c-ink">
+              {{ result.settings.enable_rerank === null || result.settings.enable_rerank === undefined ? "—" : (result.settings.enable_rerank ? "да" : "нет") }}
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl c-paper border c-border">
+            <div class="c-muted">
+              min_rerank_score
+            </div>
+            <div class="font-mono font-bold c-ink tabular">
+              {{ result.settings.min_rerank_score ?? "—" }}
+            </div>
+          </div>
+        </div>
 
-      ui-box(:title="`Сущности (${result.entities.length})`")
-        ui-empty-state(v-if="!result.entities.length" kind="no-results" title="Сущности не найдены")
-        div(v-else class="space-y-2")
-          div(
-            v-for="(entity, idx) in result.entities"
-            :key="idx"
-            class="border-b border-default px-4 py-3"
-          )
-            div(class="flex items-center gap-2 flex-wrap")
-              span(class="text-sm font-semibold text-gray-900 dark:text-white break-anywhere") {{ entity.name }}
-              u-badge(v-if="entity.type" color="neutral" variant="subtle" size="xs") {{ entity.type }}
-            p(v-if="entity.description" class="text-xs text-gray-500 mt-1 break-anywhere") {{ entity.description }}
+        <!-- Answer -->
+        <div class="space-y-1.5 pt-1">
+          <div class="eyebrow c-muted">
+            ОТВЕТ МОДЕЛИ
+          </div>
+          <div class="p-3.5 rounded-2xl c-paper border c-border text-xs c-ink pre-wrap-anywhere leading-relaxed">
+            {{ result.answer || "—" }}
+          </div>
+        </div>
 
-      ui-box(:title="`Связи (${result.relations.length})`")
-        ui-empty-state(v-if="!result.relations.length" kind="no-results" title="Связи не найдены")
-        div(v-else class="space-y-2")
-          div(
-            v-for="(relation, idx) in result.relations"
-            :key="idx"
-            class="border-b border-default px-4 py-3"
-          )
-            div(class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white flex-wrap")
-              span(class="break-anywhere") {{ relation.source ?? "—" }}
-              u-icon(name="i-heroicons-arrow-right" class="text-gray-400 shrink-0")
-              span(class="break-anywhere") {{ relation.target ?? "—" }}
-            p(v-if="relation.description" class="text-xs text-gray-500 mt-1 break-anywhere") {{ relation.description }}
+        <!-- Entities -->
+        <div class="space-y-2 pt-1">
+          <div class="eyebrow c-muted">
+            СУЩНОСТИ ({{ result.entities.length }})
+          </div>
+          <div v-if="!result.entities.length" class="text-xs c-muted">
+            Сущности не найдены
+          </div>
+          <div v-else class="flex flex-wrap gap-1.5 text-[11px]">
+            <span
+              v-for="(entity, idx) in result.entities"
+              :key="idx"
+              class="px-2.5 py-1 rounded-full c-brand-soft font-medium break-anywhere"
+              :title="entity.description || entity.type || ''"
+            >
+              {{ entity.name }}<template v-if="entity.type"> ({{ entity.type }})</template>
+            </span>
+          </div>
+        </div>
 
-      ui-box(:title="`Источники ответа (${result.sources.length})`")
-        ui-empty-state(v-if="!result.sources.length" kind="no-results" title="Источники не найдены")
-        div(v-else class="space-y-2")
-          div(
+        <!-- Relations -->
+        <div v-if="result.relations.length" class="space-y-2 pt-1">
+          <div class="eyebrow c-muted">
+            СВЯЗИ ({{ result.relations.length }})
+          </div>
+          <div class="space-y-1.5 max-h-60 overflow-auto">
+            <div
+              v-for="(rel, idx) in result.relations"
+              :key="idx"
+              class="p-2.5 rounded-xl c-paper border c-border text-[11px]"
+            >
+              <div class="font-semibold c-ink break-anywhere">
+                {{ rel.source ?? "—" }} → {{ rel.target ?? "—" }}
+              </div>
+              <div v-if="rel.description" class="c-muted mt-0.5 break-anywhere">
+                {{ rel.description }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 7 cols: Chunks & Sources -->
+      <div class="md:col-span-7 j-card p-5 space-y-4 text-xs">
+        <div class="space-y-3">
+          <div class="eyebrow c-muted">
+            ИНДЕКСИРОВАННЫЕ ФРАГМЕНТЫ (ЧАНКИ · {{ result.chunks.length }})
+          </div>
+          <div v-if="!result.chunks.length" class="p-4 rounded-2xl c-paper border c-border c-muted text-center">
+            Чанки не найдены
+          </div>
+          <div
+            v-for="ch in result.chunks"
+            :key="ch.index"
+            class="p-3.5 rounded-2xl c-paper border c-border space-y-1.5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-mono text-[10px] c-brand tabular">
+                chunk #{{ ch.index }} · rerank {{ formatScore(ch.rerank_score) }}
+              </div>
+              <a
+                v-if="ch.source_url"
+                :href="ch.source_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-mono text-[11px] c-brand hover:underline break-anywhere"
+              >
+                {{ ch.source_url }}
+              </a>
+              <span v-else class="font-mono text-[11px] c-muted break-anywhere">
+                {{ getChunkLabel(ch) }}
+              </span>
+            </div>
+            <div v-if="ch.file_path && ch.source_url" class="font-mono text-[10px] c-muted break-anywhere">
+              {{ ch.file_path }}
+            </div>
+            <div class="c-ink leading-relaxed pre-wrap-anywhere">
+              {{ ch.content }}
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t c-border">
+          <div class="eyebrow c-muted">
+            ИСТОЧНИКИ ОТВЕТА ({{ result.sources.length }})
+          </div>
+          <div v-if="!result.sources.length" class="p-4 rounded-2xl c-paper border c-border c-muted text-center">
+            Источники не найдены
+          </div>
+          <div
             v-for="(source, idx) in result.sources"
             :key="idx"
-            class="border-b border-default px-4 py-3"
-          )
-            a(
+            class="p-3.5 rounded-2xl c-paper border c-border space-y-1"
+          >
+            <a
               :href="source.url"
               target="_blank"
               rel="noopener noreferrer"
-              class="text-sm font-semibold text-primary-600 hover:underline break-anywhere"
-              :title="source.url"
-            ) {{ source.title || source.url }}
-            div(class="text-[11px] text-gray-400 break-anywhere mt-0.5") {{ source.url }}
-            p(v-if="source.snippet" class="text-xs text-gray-500 mt-1 break-anywhere") {{ source.snippet }}
-      details(class="admin-panel")
-        summary(class="cursor-pointer text-sm") Полный ответ диагностики
-        pre(class="mt-3 text-xs pre-wrap-anywhere") {{ JSON.stringify(result, null, 2) }}
+              class="font-bold c-brand hover:underline break-anywhere block"
+            >
+              {{ source.title || source.url }}
+            </a>
+            <div class="font-mono text-[10px] c-muted break-anywhere">
+              {{ source.url }}
+            </div>
+            <p v-if="source.snippet" class="c-muted leading-relaxed break-anywhere">
+              {{ source.snippet }}
+            </p>
+          </div>
+        </div>
+
+        <details class="p-3 rounded-2xl c-paper border c-border">
+          <summary class="cursor-pointer font-semibold c-muted">
+            Полный ответ диагностики (JSON)
+          </summary>
+          <pre class="mt-3 text-[11px] c-ink pre-wrap-anywhere overflow-auto max-h-80">{{ JSON.stringify(result, null, 2) }}</pre>
+        </details>
+      </div>
+    </div>
+
+    <div v-else class="j-card p-6 text-center text-xs c-muted">
+      Введите вопрос выше и нажмите «Выполнить», чтобы увидеть извлечённые сущности, чанки и источники LightRAG.
+    </div>
+  </div>
 </template>

@@ -38,8 +38,10 @@ async function fixture(context: BrowserContext, mode: string) {
       return reply({ ...report, status: route.request().postDataJSON().status })
     }
     const fixtures: Record<string, unknown> = {
+      "/api/v1/branding": { revision: 1, short_name: "Тестовый вуз", full_name: "Тестовый университет", logo_url: "", favicon_url: "", accent_color: "#4b4bd2" },
       "/api/v1/auth/me": { id: 1, username: "e2e-admin", role: "superadmin", is_active: true },
       "/api/v1/university": { profile: "custom", short_name: "Тестовый вуз", assistant_name: "Помощник" },
+      "/api/v1/content-proposals": [],
       "/api/v1/messages/page": { items: [{ id: 1, user_id: 7, username: "synthetic-applicant", created_at: report.created_at, messenger: "telegram", user_text: "Тестовый вопрос", bot_response: "Тестовый ответ", session_id: report.session_id }], total: 1 },
       "/api/v1/logs/session/synthetic-session": { logs: Array.from({ length: 12 }, (_, id) => ({ id, message_type: id % 2 ? "llm_response" : "user_input", content: `Шаг ${id + 1}\n${longText}`, created_at: report.created_at, message_metadata: { synthetic: longText } })) },
       "/api/v1/topics/": { topics: [] },
@@ -108,9 +110,9 @@ for (const width of [1399, 1049, 390]) {
       await screenshot(page, testInfo, `feedback-${width}-${mode}`)
       await page.keyboard.press("Escape")
       await expect(feedbackTrigger).toBeFocused()
-      await page.goto("/")
-      await page.getByRole("button", { name: "Действия: Тестовый документ" }).click()
-      await page.getByRole("menuitem", { name: "Диагностика", exact: true }).click()
+      await page.goto("/materials")
+      const diagnosticsTrigger = page.getByRole("button", { name: "Диагностика", exact: true }).first()
+      await diagnosticsTrigger.click()
       await expect(dialog.getByText("Ошибка обработки LightRAG", { exact: true })).toBeVisible()
       await centered(page, dialog, width)
       await dialog.getByRole("button", { name: "Закрыть", exact: true }).last().scrollIntoViewIfNeeded()
@@ -154,10 +156,9 @@ test("detail loading, errors, retry and feedback actions survive", async ({ page
   await expect(dialog.getByText("Игнорируется", { exact: true })).toBeVisible()
   await expect(dialog.getByRole("button", { name: "Игнорировать", exact: true })).toBeDisabled()
   await page.keyboard.press("Escape")
-  await page.goto("/")
+  await page.goto("/materials")
   local.fail(true)
-  await page.getByRole("button", { name: "Действия: Тестовый документ" }).click()
-  await page.getByRole("menuitem", { name: "Диагностика", exact: true }).click()
+  await page.getByRole("button", { name: "Диагностика", exact: true }).first().click()
   await expect(dialog.getByText("Не удалось загрузить диагностику документа", { exact: true })).toBeVisible()
   local.fail(false)
   await dialog.getByRole("button", { name: "Повторить", exact: true }).click()

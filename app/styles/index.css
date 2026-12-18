@@ -3,6 +3,7 @@
 @import "./theme.css";
 @import "./admin.css";
 @import "./dialogs.css";
+@import "./journal.css";
 
 .break-anywhere {
   overflow-wrap: anywhere;

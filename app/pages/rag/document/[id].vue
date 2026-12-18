@@ -16,7 +16,7 @@ const isDiagnosticsOpen = ref(false)
 <template lang="pug">
 ui-page(:title="doc?.title || docId")
   template(#actions)
-    u-button(color="neutral" variant="outline" icon="i-lucide-arrow-left" :to="{ path: '/', query: route.query }") Материалы
+    u-button(color="neutral" variant="outline" icon="i-lucide-arrow-left" :to="{ path: '/materials', query: route.query }") Материалы
     u-button(color="neutral" variant="outline" @click="isDiagnosticsOpen = true") Диагностика
   ui-box(title="Источник")
     .admin-actions

@@ -1,41 +1,74 @@
 import { readdir } from "node:fs/promises"
 
+import type { BrowserContext } from "@playwright/test"
 import { expect, test } from "@playwright/test"
 
-import { emptyFixture } from "./fixtures/empty-states"
+import { emptyFixture as baseFixture } from "./fixtures/empty-states"
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" }
 
+async function emptyFixture(context: BrowserContext, theme = "light") {
+  const local = await baseFixture(context, theme)
+  await context.route("**/api/v1/content-proposals", async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({ status: 204, headers: cors })
+    }
+    local.requested.add("/api/v1/content-proposals")
+    await local.holds.get("/api/v1/content-proposals")
+    if (local.failures.has("/api/v1/content-proposals")) {
+      return route.fulfill({ status: 503, headers: cors, json: { detail: "Local fixture unavailable" } })
+    }
+    return route.fulfill({ headers: cors, json: local.overrides["/api/v1/content-proposals"] ?? [] })
+  })
+  return local
+}
+
 // Keep the audit exhaustive when a route is added, including routes outside the admin shell.
-const routeFiles = ["abbrev.vue", "admission-scores.vue", "faculties.vue", "faq.vue", "feedback.vue", "gaps.vue", "index.vue", "login.vue", "messages.vue", "rag/document/[id].vue", "rag/inspector.vue", "rag/proposals.vue", "rating.vue", "register.vue", "settings.vue", "stats.vue", "system-logs.vue", "testing.vue"]
+const routeFiles = ["abbrev.vue", "admission-scores.vue", "evals.vue", "faculties.vue", "faq.vue", "feedback.vue", "gaps.vue", "index.vue", "login.vue", "materials.vue", "messages.vue", "rag/document/[id].vue", "rag/inspector.vue", "rag/proposals.vue", "rating.vue", "register.vue", "settings.vue", "stats.vue", "system-logs.vue", "team.vue", "testing.vue"]
 
 test("state audit includes every route file", async () => {
   expect((await readdir("app/pages", { recursive: true })).filter(file => file.endsWith(".vue")).sort()).toEqual(routeFiles)
 })
 
-const collections = [
-  { name: "materials", url: "/", endpoints: ["/api/v1/rag/docs"], empty: "Материалов пока нет" },
-  { name: "faculties", url: "/faculties", endpoints: ["/api/v1/faculties"], empty: "Факультетов пока нет" },
-  { name: "faq", url: "/faq", endpoints: ["/api/v1/faq"], empty: "Вопросов пока нет" },
-  { name: "abbrev", url: "/abbrev", endpoints: ["/api/v1/abbrev"], empty: "Аббревиатур пока нет" },
-  { name: "messages", url: "/messages", endpoints: ["/api/v1/messages/page"], empty: "Сообщений пока нет" },
-  { name: "feedback", url: "/feedback", endpoints: ["/api/v1/feedback"], empty: "Обращений пока нет" },
-  { name: "scores", url: "/admission-scores", endpoints: ["/api/v1/faculties", "/api/v1/admission-scores"], empty: "Баллы пока не добавлены." },
-  { name: "document", url: "/rag/document/empty", endpoints: ["/api/v1/rag/docs/empty/content"], empty: "Содержимого пока нет" },
-  { name: "logs", url: "/system-logs", endpoints: ["/api/v1/system-logs/files"], empty: "Файлов логов пока нет" },
-  { name: "topics", url: "/settings?section=topics", endpoints: ["/api/v1/topics/"], empty: "Тем пока нет" },
-  { name: "team", url: "/settings?section=team", endpoints: ["/api/v1/auth/admins"], empty: "Участников пока нет" },
-  { name: "connections", url: "/settings?section=connections", endpoints: ["/api/v1/settings/instance"], empty: "Настроек пока нет" },
-  { name: "rules", url: "/settings?section=rules", endpoints: ["/api/v1/settings/rate-limit", "/api/v1/settings/crag", "/api/v1/settings/faq"], empty: null },
-  { name: "stats", url: "/stats", endpoints: ["/api/v1/logs/request-stats", "/api/v1/logs/token-stats", "/api/v1/stats/topics", "/api/v1/users/count-stats", "/api/v1/logs/popular", "/api/v1/stats/parsing"], empty: "Нет данных по вопросам" },
-  { name: "evaluation", url: "/testing", endpoints: ["/api/v1/evals/status"], empty: "Результатов оценки пока нет" },
-  { name: "gaps", url: "/gaps", endpoints: ["/api/v1/reports/gaps"], empty: "Нет данных за период" },
+interface SurfaceAudit {
+  name: string
+  url: string
+  endpoints: string[]
+  waitEndpoints?: string[]
+  empty: string | null
+  loadingText?: string
+  errorText?: string
+  errorCount?: number
+  usesAdminEmpty: boolean
+  hasIcon: boolean
+}
+
+const collections: SurfaceAudit[] = [
+  { name: "pulse", url: "/", endpoints: ["/api/v1/stats/topics", "/api/v1/evals/accuracy", "/api/v1/feedback", "/api/v1/content-proposals", "/api/v1/messages/page"], waitEndpoints: ["/api/v1/stats/topics", "/api/v1/evals/accuracy", "/api/v1/messages/page"], empty: "Сообщений пока нет.", errorText: "Не удалось загрузить статистику по темам.", usesAdminEmpty: false, hasIcon: false },
+  { name: "materials", url: "/materials", endpoints: ["/api/v1/rag/docs"], empty: "Материалов пока нет", loadingText: "Загрузка материалов…", errorText: "Не удалось загрузить материалы", usesAdminEmpty: false, hasIcon: false },
+  { name: "faculties", url: "/faculties", endpoints: ["/api/v1/faculties"], empty: "Факультетов пока нет", loadingText: "Загрузка факультетов…", errorText: "Не удалось загрузить факультеты", usesAdminEmpty: false, hasIcon: false },
+  { name: "faq", url: "/faq", endpoints: ["/api/v1/faq"], empty: "Вопросов пока нет", loadingText: "Загрузка справочника…", errorText: "Не удалось загрузить справочник", usesAdminEmpty: false, hasIcon: false },
+  { name: "abbrev", url: "/abbrev", endpoints: ["/api/v1/abbrev"], empty: "Аббревиатур пока нет", loadingText: "Загрузка справочника…", errorText: "Не удалось загрузить словарь сокращений", usesAdminEmpty: false, hasIcon: false },
+  { name: "messages", url: "/messages", endpoints: ["/api/v1/messages/page"], empty: "Сообщений пока нет", usesAdminEmpty: true, hasIcon: false },
+  { name: "feedback", url: "/feedback", endpoints: ["/api/v1/feedback"], empty: "Обращений пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "scores", url: "/admission-scores", endpoints: ["/api/v1/faculties", "/api/v1/admission-scores"], waitEndpoints: ["/api/v1/faculties"], empty: "Баллы пока не добавлены", loadingText: "Загружаем баллы…", errorText: "Не удалось загрузить баллы", usesAdminEmpty: false, hasIcon: false },
+  { name: "document", url: "/rag/document/empty", endpoints: ["/api/v1/rag/docs/empty/content"], empty: "Содержимого пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "logs", url: "/system-logs", endpoints: ["/api/v1/system-logs/files"], empty: "Файлов логов пока нет", usesAdminEmpty: true, hasIcon: false },
+  { name: "topics", url: "/settings?section=topics", endpoints: ["/api/v1/topics/"], empty: "Тем пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "team-settings", url: "/settings?section=team", endpoints: ["/api/v1/auth/admins"], empty: "Участников пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "team", url: "/team", endpoints: ["/api/v1/auth/admins"], empty: "Участников пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "connections", url: "/settings?section=connections", endpoints: ["/api/v1/settings/instance"], empty: "Настроек пока нет", usesAdminEmpty: true, hasIcon: true },
+  { name: "rules", url: "/settings?section=rules", endpoints: ["/api/v1/settings/rate-limit", "/api/v1/settings/crag", "/api/v1/settings/faq"], empty: null, errorCount: 3, usesAdminEmpty: true, hasIcon: true },
+  { name: "stats", url: "/stats", endpoints: ["/api/v1/logs/request-stats", "/api/v1/logs/token-stats", "/api/v1/stats/topics", "/api/v1/users/count-stats", "/api/v1/logs/popular"], empty: "Нет данных по вопросам", usesAdminEmpty: true, hasIcon: false },
+  { name: "evals", url: "/evals", endpoints: ["/api/v1/evals/accuracy"], empty: "Набор эталонных вопросов не найден", usesAdminEmpty: true, hasIcon: true },
+  { name: "gaps", url: "/gaps", endpoints: ["/api/v1/reports/gaps"], empty: "Нет данных за период", usesAdminEmpty: true, hasIcon: true },
+  { name: "proposals", url: "/rag/proposals", endpoints: ["/api/v1/content-proposals"], empty: "Новых предложений нет", loadingText: "Загружаем предложения…", errorText: "Не удалось загрузить очередь предложений. Повторите попытку.", usesAdminEmpty: false, hasIcon: false },
 ]
 
 for (const width of [1399, 390]) {
   for (const theme of ["light", "dark"]) {
     test(`all admin state surfaces ${width}px ${theme}`, async ({ page, context }, testInfo) => {
-      test.setTimeout(90_000)
+      test.setTimeout(120_000)
       const local = await emptyFixture(context, theme)
       await page.setViewportSize({ width, height: 900 })
       for (const surface of collections) {
@@ -49,26 +82,36 @@ for (const width of [1399, 390]) {
           local.failures.add(endpoint)
         }
         await page.goto(surface.url)
-        for (const endpoint of surface.name === "scores" ? surface.endpoints.slice(0, 1) : surface.endpoints) {
+        for (const endpoint of surface.waitEndpoints ?? surface.endpoints) {
           await expect.poll(() => local.requested.has(endpoint)).toBe(true)
         }
         // Async setup may suspend the page; neither a suspended page nor a loading
         // component may claim that an unanswered request returned an empty database.
         await expect(page.locator(".admin-empty[data-state=\"empty\"]:visible")).toHaveCount(0)
+        if (surface.empty) {
+          await expect(page.getByText(surface.empty, { exact: true })).toHaveCount(0)
+        }
         await page.screenshot({ path: testInfo.outputPath(`${surface.name}-loading.png`), fullPage: true })
         release()
         for (const endpoint of surface.endpoints) {
           local.holds.delete(endpoint)
         }
-        const failure = surface.name === "evaluation" ? page.getByRole("alert").filter({ hasText: "Не удалось получить статус" }) : page.locator(".admin-empty[data-state=\"error\"]:visible")
-        await expect(failure).toHaveCount(surface.name === "evaluation" ? 1 : surface.endpoints.length)
+        const failure = surface.usesAdminEmpty
+          ? page.locator(".admin-empty[data-state=\"error\"]:visible")
+          : page.getByText(surface.errorText!, { exact: true })
+        await expect(failure).toHaveCount(surface.errorCount ?? 1)
         await expect(failure.first()).toBeVisible()
         await expect(page.locator(".admin-empty[data-state=\"empty\"]:visible")).toHaveCount(0)
+        if (surface.empty) {
+          await expect(page.getByText(surface.empty, { exact: true })).toHaveCount(0)
+        }
         await page.screenshot({ path: testInfo.outputPath(`${surface.name}-error.png`), fullPage: true })
         for (const endpoint of surface.endpoints) {
           local.failures.delete(endpoint)
         }
-        const retry = page.locator(".admin-empty[data-state=error]:visible").getByRole("button", { name: /Повторить|Загрузить настройки/ }).first()
+        const retry = surface.usesAdminEmpty
+          ? page.locator(".admin-empty[data-state=error]:visible").getByRole("button", { name: /Повторить|Загрузить настройки/ }).first()
+          : page.getByRole("button", { name: "Повторить", exact: true }).first()
         if (await retry.count()) {
           let finishRetry = () => {}
           const retryPending = new Promise<void>((resolve) => {
@@ -78,7 +121,13 @@ for (const width of [1399, 390]) {
             local.holds.set(endpoint, retryPending)
           }
           await retry.click()
-          await expect(page.locator(".admin-empty[data-state=loading]:visible").first()).toBeVisible()
+          if (surface.usesAdminEmpty) {
+            await expect(page.locator(".admin-empty[data-state=loading]:visible").first()).toBeVisible()
+          } else if (surface.loadingText) {
+            await expect(page.getByText(surface.loadingText, { exact: true })).toBeVisible()
+          } else {
+            await expect(page.getByText(surface.errorText!, { exact: true })).toHaveCount(0)
+          }
           await page.screenshot({ path: testInfo.outputPath(`${surface.name}-retry-loading.png`), fullPage: true })
           finishRetry()
           local.holds.clear()
@@ -92,7 +141,9 @@ for (const width of [1399, 390]) {
         await expect(page.locator(".admin-empty[data-state=\"error\"]:visible")).toHaveCount(0)
         await expect(page.locator("html")).toHaveClass(new RegExp(theme))
         for (const empty of await page.locator(".admin-empty:visible").all()) {
-          await expect(empty.locator(".admin-empty-icon")).toBeVisible()
+          if (surface.hasIcon) {
+            await expect(empty.locator(".admin-empty-icon")).toBeVisible()
+          }
           expect(await empty.evaluate(el => getComputedStyle(el).minHeight)).toBe("208px")
           expect(await empty.evaluate(el => getComputedStyle(el).padding)).toBe("32px 16px")
         }
@@ -122,9 +173,10 @@ for (const width of [1399, 390]) {
       await page.goto("/settings?section=topics")
       await expect(page.getByText("Активных тем пока нет", { exact: true })).toBeVisible()
       await page.screenshot({ path: testInfo.outputPath("topics-inactive.png"), fullPage: true })
-      local.overrides["/api/v1/evals/status"] = { is_running: false, last_result: { total: 4, passed_perfectly: 3, pass_rate: 0.75 } }
-      await page.goto("/testing")
-      await expect(page.getByText("Подробных результатов нет", { exact: true })).toBeVisible()
+      local.overrides["/api/v1/evals/accuracy"] = { dataset: { total: 4, version: "v1" }, monthly: [], runs: [], has_more: false }
+      await page.goto("/evals")
+      await expect(page.getByText("Для этой версии набора ещё нет завершённых замеров", { exact: true })).toBeVisible()
+      await expect(page.getByText("Прогонов пока нет.", { exact: true })).toBeVisible()
       await page.screenshot({ path: testInfo.outputPath("evaluation-summary.png"), fullPage: true })
       expect(local.unexpected).toEqual([])
     })
@@ -141,28 +193,29 @@ for (const width of [1399, 390]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
         await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true })
       }
-      for (const [url, endpoint, item] of [
-        ["/faq", "/api/v1/faq", { id: "q1", question: "Правила приёма", answer: "Ответ" }],
-        ["/abbrev", "/api/v1/abbrev", { id: "a1", short: "ФИТ", full: "Факультет" }],
+      for (const [url, endpoint, searchLabel, item, visibleText] of [
+        ["/faq", "/api/v1/faq", "Поиск по справочнику", { id: "q1", question: "Правила приёма", answer: "Ответ" }, "Правила приёма"],
+        ["/abbrev", "/api/v1/abbrev", "Поиск по словарю сокращений", { id: "a1", short: "ФИТ", full: "Факультет" }, "ФИТ"],
       ] as const) {
         local.overrides[endpoint] = { items: [item], total: 1 }
         await page.goto(url)
-        await page.getByRole("textbox", { name: "Поиск по справочнику" }).fill("missing")
-        await expect(page.locator(".admin-empty[data-state=\"no-results\"]")).toBeVisible()
+        await page.getByRole("searchbox", { name: searchLabel }).fill("missing")
+        await expect(page.getByText("Ничего не найдено", { exact: true })).toBeVisible()
         await shot(`${url.slice(1)}-filtered`)
         await page.getByRole("button", { name: "Сбросить поиск" }).click()
-        await expect(page.locator(".admin-empty:visible")).toHaveCount(0)
+        await expect(page.getByText("Ничего не найдено", { exact: true })).toHaveCount(0)
+        await expect(page.getByText(visibleText, { exact: true })).toBeVisible()
       }
       local.overrides["/api/v1/rag/docs"] = { documents: [{ id: "empty", title: "Локальный документ", status: "indexed" }] }
-      await page.goto("/")
-      await page.getByRole("textbox", { name: "Поиск материалов" }).fill("missing")
-      await expect(page.locator(".admin-empty[data-state=\"no-results\"]")).toBeVisible()
+      await page.goto("/materials")
+      await page.getByRole("searchbox", { name: "Поиск материалов" }).fill("missing")
+      await expect(page.getByText("Ничего не найдено", { exact: true })).toBeVisible()
       await shot("materials-filtered")
       await page.getByRole("button", { name: "Сбросить фильтры" }).click()
       await expect(page.getByText("Локальный документ", { exact: true })).toBeVisible()
       local.overrides["/api/v1/messages/page"] = { items: [{ id: 1, user_id: 42, user_text: "Вопрос", bot_response: "Ответ", session_id: "local-session", created_at: "2026-10-01T10:00:00Z", messenger: "tg" }], total: 1 }
       await page.goto("/messages")
-      await page.getByRole("textbox", { name: "Поиск сообщений" }).fill("missing")
+      await page.getByRole("searchbox", { name: "Поиск сообщений" }).fill("missing")
       await expect(page.locator(".admin-empty[data-state=\"no-results\"]")).toBeVisible()
       await shot("messages-filtered")
       await page.getByRole("button", { name: "Сбросить фильтры" }).click()
@@ -234,7 +287,7 @@ for (const width of [1399, 390]) {
       }
       await page.goto("/rag/inspector")
       await expect(page.locator(".admin-empty")).toHaveCount(0)
-      await page.getByRole("textbox", { name: "Вопрос", exact: true }).fill("Локальный вопрос")
+      await page.getByRole("textbox", { name: "Вопрос для инспектора RAG", exact: true }).fill("Локальный вопрос")
       let releaseQuery = () => {}
       const heldQuery = new Promise<void>((resolve) => {
         releaseQuery = resolve
@@ -248,15 +301,17 @@ for (const width of [1399, 390]) {
         await route.fulfill({ headers: cors, status: failQuery ? 503 : 200, json: { answer: "Ответ", settings: { mode: "hybrid" }, chunks: [], entities: [], relations: [], sources: [] } })
       })
       await page.getByRole("button", { name: "Выполнить", exact: true }).click()
-      await expect(page.locator(".admin-empty[data-state=\"loading\"]")).toBeVisible()
+      await expect(page.getByText("Выполнение запроса к LightRAG…", { exact: true })).toBeVisible()
       await shot("inspector-loading")
       releaseQuery()
       await expect(page.getByRole("alert").filter({ hasText: "Вопрос сохранён" })).toBeVisible()
-      await expect(page.locator(".admin-empty[data-state=\"no-results\"]")).toHaveCount(0)
+      await expect(page.getByText("Чанки не найдены", { exact: true })).toHaveCount(0)
       await shot("inspector-error")
       failQuery = false
       await page.getByRole("button", { name: "Выполнить", exact: true }).click()
-      await expect(page.locator(".admin-empty[data-state=\"no-results\"]")).toHaveCount(4)
+      for (const emptySection of ["Сущности не найдены", "Чанки не найдены", "Источники не найдены"]) {
+        await expect(page.getByText(emptySection, { exact: true })).toBeVisible()
+      }
       await shot("inspector-no-results")
       expect(local.unexpected).toEqual([])
     })
@@ -349,10 +404,11 @@ for (const width of [1399, 390]) {
       await shot("connections-models-empty")
       local.overrides["/api/v1/users/count-stats"] = { day: 0 }
       await page.goto("/stats")
-      await expect(page.locator(".admin-detail").getByText("0", { exact: true })).toBeVisible()
+      await expect(page.locator(".j-card", { hasText: "Количество новых пользователей" }).getByText("0", { exact: true })).toBeVisible()
       await shot("stats-zero-measured")
-      await page.getByRole("tab", { name: "7 дней", exact: true }).last().click()
-      await expect(page.getByText("Количество новых пользователей", { exact: true })).toHaveCount(0)
+      await expect(page.getByText("Нет данных за выбранный период.", { exact: true })).toBeVisible()
+      await page.getByRole("button", { name: "Диалоги", exact: true }).click()
+      await page.getByRole("button", { name: "Оба", exact: true }).click()
       await shot("stats-period-empty")
       local.overrides["/api/v1/system-logs/files"] = ["empty.log"]
       let release = () => {}
@@ -374,13 +430,20 @@ for (const width of [1399, 390]) {
       await page.getByRole("button", { name: "Повторить", exact: true }).click()
       await expect(page.getByText("Файл пуст", { exact: true })).toBeVisible()
       await shot("log-file-empty")
-      for (const state of [{ is_running: true, last_result: null }, { is_running: false, last_result: null, error: "Локальная ошибка оценки" }]) {
-        local.overrides["/api/v1/evals/status"] = state
-        await page.goto("/testing")
-        await expect(page.getByText(state.is_running ? "Оценка выполняется" : "Завершилась с ошибкой", { exact: true })).toBeVisible()
-        await expect(page.locator(".admin-empty[data-state=empty]")).toHaveCount(0)
-        await shot(state.is_running ? "evaluation-running" : "evaluation-failed")
+      for (const [label, state] of [
+        ["running", { dataset: { total: 4, version: "v1" }, active_id: "run-1", monthly: [], runs: [{ id: "run-1", status: "running", started_at: "2026-10-01T10:00:00Z", dataset_sha256: "abcdef123456", pass_rate: null, passed: null, total: null }], has_more: false }],
+        ["failed", { dataset: { total: 4, version: "v1" }, active_id: null, monthly: [], runs: [{ id: "run-1", status: "failed", started_at: "2026-10-01T10:00:00Z", dataset_sha256: "abcdef123456", pass_rate: null, passed: null, total: 4 }], has_more: false }],
+      ] as const) {
+        local.overrides["/api/v1/evals/accuracy"] = state
+        await page.goto("/evals")
+        await expect(page.getByText(label === "running" ? "Выполняется" : "Сбой", { exact: true })).toBeVisible()
+        if (label === "running") {
+          await expect(page.getByText("Идёт замер точности. История и итоги обновятся автоматически.", { exact: true })).toBeVisible()
+        }
+        await shot(`evaluation-${label}`)
       }
+      await page.goto("/testing")
+      await expect(page.getByRole("heading", { name: "Проверка ответа бота", exact: true })).toBeVisible()
       await page.route("**/api/v1/rag/docs/empty/content", route => route.fulfill({ headers: cors, status: 404, json: { detail: "Not found" } }))
       await page.goto("/rag/document/empty")
       await expect(page.locator(".admin-empty[data-state=error]").getByText("Документ не найден", { exact: true })).toBeVisible()
@@ -397,6 +460,8 @@ for (const width of [1399, 390]) {
       await page.goto("/settings?section=rules")
       await expect(page.getByRole("button", { name: "Сохранить порог FAQ" })).toBeVisible()
       await shot("admin-rules")
+      await page.goto("/team")
+      await expect(page.getByText("403", { exact: true })).toBeVisible()
       local.overrides["/api/v1/auth/me"] = { id: "viewer", username: "viewer", role: "viewer", is_active: true }
       await page.goto("/")
       await expect(page).toHaveURL(/\/feedback$/)
@@ -405,6 +470,8 @@ for (const width of [1399, 390]) {
       await page.goto("/settings?section=connections")
       await expect(page.getByText("403", { exact: true })).toBeVisible()
       await expect(page.locator(".admin-empty[data-state=empty]")).toHaveCount(0)
+      await page.goto("/testing")
+      await expect(page.getByText("403", { exact: true })).toBeVisible()
       await shot("viewer-forbidden")
       expect(local.unexpected).toEqual([])
     })
@@ -431,9 +498,9 @@ for (const width of [1399, 390]) {
         await pending
         await route.fulfill({ headers: cors, status: 503, json: { detail: "Локальная ошибка препроцессинга" } })
       })
-      await page.goto("/")
-      await page.getByRole("button", { name: "Добавить материал", exact: true }).click()
-      const dialog = page.getByRole("dialog", { name: "Добавить материал", exact: true })
+      await page.goto("/materials")
+      await page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true }).click()
+      const dialog = page.getByRole("dialog", { name: "Загрузить PDF / URL", exact: true })
       await expect(dialog.getByText("Очередь документов (4)", { exact: true })).toBeVisible()
       for (const title of ["Готово к загрузке", "Ошибка", "В базе знаний", "Ошибка загрузки"]) {
         await expect(dialog.locator(`[title="${title}"]`)).toBeVisible()

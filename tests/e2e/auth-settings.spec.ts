@@ -68,6 +68,18 @@ async function mockSettings(context: BrowserContext, role = "superadmin") {
       "/api/v1/stats/parsing": { last_parsed_at: "2026-10-30T08:30:00Z", total_lists: 12 },
       "/api/v1/feedback": { reports: [], total: 0 },
       "/api/v1/rag/docs": { documents: [] },
+      "/api/v1/content-proposals": [],
+      "/api/v1/messages/page": { items: [], has_more: false },
+      "/api/v1/evals/accuracy": {
+        latest: null,
+        monthly: [],
+        runs: [],
+        total: 0,
+        limit: 1,
+        offset: 0,
+        has_more: false,
+        active_run_id: null,
+      },
     }
     return Object.hasOwn(fixtures, url.pathname) ? reply(fixtures[url.pathname]) : route.continue()
   })
@@ -148,7 +160,8 @@ test("viewer home redirects to feedback and cannot open privileged settings", as
   await page.goto("/")
   await expect(page).toHaveURL(/\/feedback$/)
   await expect(page.getByRole("heading", { name: "Обратная связь", exact: true })).toBeVisible()
-  await expect(page.locator("#admin-navigation").getByRole("link", { name: "Подключения", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Разделы панели" }).getByRole("link", { name: "Настройки", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Основная навигация" }).getByRole("link", { name: /Подключения/ })).toHaveCount(0)
   await page.goto("/settings?section=connections")
   await expect(page.getByRole("heading", { name: "Недостаточно прав для этого раздела", exact: true })).toBeVisible()
   await expect(page.locator("#instance-OPENAI_API_KEY")).toHaveCount(0)
@@ -160,6 +173,8 @@ test("admin can edit rules but cannot open superadmin team settings", async ({ p
   await expect(page.getByRole("heading", { name: "Правила и лимиты", exact: true })).toBeVisible()
   await expect(page.locator("#instance-OPENAI_API_KEY")).toHaveCount(0)
   await expect(page.getByRole("navigation", { name: "Основная навигация" }).getByRole("link", { name: "Команда", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Разделы настроек" }).getByRole("link", { name: "Команда", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("navigation", { name: "Разделы настроек" }).getByRole("link", { name: "Подключения", exact: true })).toHaveCount(0)
   await page.goto("/settings?section=team")
   await expect(page.getByRole("heading", { name: "Недостаточно прав для этого раздела", exact: true })).toBeVisible()
 })
@@ -169,71 +184,145 @@ test("charts read semantic colors without pinning the global theme", async ({ pa
   await page.setViewportSize({ width: 1049, height: 881 })
   await context.addInitScript(() => localStorage.setItem("nuxt-color-mode", "light"))
   await page.goto("/stats")
-  await expect(page.locator("canvas")).toHaveCount(3)
-  // A legend alone must not count as a rendered data chart.
-  const dataPixels = () => page.locator("canvas").nth(2).evaluate((canvas: HTMLCanvasElement) => {
-    const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data
-    let purple = 0
-    for (let index = 0; index < pixels.length; index += 4) {
-      if (pixels[index]! < 120 && pixels[index + 1]! < 120 && pixels[index + 2]! > 130 && pixels[index + 3]! > 200) {
-        purple++
-      }
-    }
-    return purple
-  })
-  await expect.poll(dataPixels).toBeGreaterThan(1000)
+  await expect(page.getByRole("heading", { name: "Нагрузка и расход токенов", exact: true })).toBeVisible()
+  const chart = page.locator("svg").filter({ has: page.locator("rect.svg-bar-anim") })
+  await expect(chart).toBeVisible()
+  await expect(chart.locator("circle")).toHaveCount(1)
+  await expect(chart.locator("path[fill='none']")).toHaveCount(1)
+  const bar = chart.locator("rect.svg-bar-anim").first()
+  const barBox = await bar.boundingBox()
+  expect(barBox!.width).toBeGreaterThan(0)
+  expect(barBox!.height).toBeGreaterThan(0)
   await page.screenshot({ path: testInfo.outputPath("stats-light.png"), fullPage: true })
-  const ruleColor = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--admin-rule").trim())
-  await expect.poll(ruleColor).toBe("#e2e5ec")
+  const themeTokens = () => page.evaluate(() => {
+    const rootStyle = getComputedStyle(document.documentElement)
+    const barEl = document.querySelector("svg rect.svg-bar-anim")
+    const gridEl = document.querySelector("svg line")
+    return {
+      line: rootStyle.getPropertyValue("--line").trim(),
+      surface: rootStyle.getPropertyValue("--surface").trim(),
+      barFill: barEl ? getComputedStyle(barEl).fill : "",
+      gridStroke: gridEl ? getComputedStyle(gridEl).stroke : "",
+    }
+  })
+  await expect.poll(async () => (await themeTokens()).line).toBe("#dfe5dc")
+  await expect.poll(async () => (await themeTokens()).surface).toMatch(/^#fff(?:fff)?$/i)
+  const lightBarFill = (await themeTokens()).barFill
+  const lightGridStroke = (await themeTokens()).gridStroke
+  expect(lightBarFill).not.toBe("")
+  expect(lightGridStroke).not.toBe("")
   await page.getByRole("button", { name: "Переключиться на тёмный режим" }).click()
-  await expect.poll(ruleColor).toBe("#343a49")
-  await expect.poll(dataPixels).toBeGreaterThan(1000)
-  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--admin-rule"))).toBe("")
+  await expect.poll(async () => (await themeTokens()).line).toBe("#29332b")
+  await expect.poll(async () => (await themeTokens()).surface).toBe("#181e1a")
+  await expect.poll(async () => (await themeTokens()).gridStroke).not.toBe(lightGridStroke)
+  expect((await bar.boundingBox())!.height).toBeGreaterThan(0)
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--line"))).toBe("")
   await page.getByRole("button", { name: "Переключиться на светлый режим" }).click()
-  await expect.poll(ruleColor).toBe("#e2e5ec")
+  await expect.poll(async () => (await themeTokens()).line).toBe("#dfe5dc")
 })
 
 for (const mobile of [false, true]) {
   for (const theme of ["light", "dark"]) {
-    test(`sidebar groups stay visible across routes (${mobile ? "mobile" : "desktop"}, ${theme})`, async ({ page, context }, testInfo) => {
+    test(`navigation groups stay visible across routes (${mobile ? "mobile" : "desktop"}, ${theme})`, async ({ page, context }, testInfo) => {
       await mockSettings(context)
       await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1049, height: 881 })
       await context.addInitScript(theme => localStorage.setItem("nuxt-color-mode", theme), theme)
       await page.goto("/")
-      const navigation = page.getByRole("navigation", { name: "Основная навигация" })
-      const menu = page.getByRole("button", { name: "Меню", exact: true })
-      const links = ["Обратная связь", "Сообщения", "Материалы", "Готовые ответы", "Сокращения", "Факультеты", "Проверка ответа", "Автооценка", "Статистика", "Подключения", "Правила и лимиты", "Темы", "Команда", "Системные логи"]
+      const groups = ["Обзор", "Знания", "Приём", "Качество", "Настройки"]
+      const allLinks = [
+        "Пульс кампании",
+        "Статистика",
+        "Сообщения",
+        "Материалы",
+        "Предложения",
+        "Инспектор RAG",
+        "Готовые ответы",
+        "Сокращения",
+        "Проходные баллы",
+        "Факультеты и программы",
+        "Обратная связь",
+        "Пробелы в знаниях",
+        "Проверка ответа",
+        "Автооценка (Evals)",
+        "Подключения, лимиты и темы",
+        "Команда",
+        "Системные логи",
+      ]
+
       if (mobile) {
+        const menu = page.getByRole("button", { name: "Меню", exact: true })
+        const drawer = page.locator("#journal-mobile-nav")
+        const navigation = drawer.getByRole("navigation", { name: "Мобильная навигация" })
         await menu.click()
-      }
-      for (const [label, url] of [["Материалы", "/"], ["Обратная связь", "/feedback"], ["Темы", "/settings?section=topics"], ["Правила и лимиты", "/settings?section=rules"]]) {
-        if (label !== "Материалы") {
-          await navigation.getByRole("link", { name: label, exact: true }).click()
-          await expect(page).toHaveURL(url!)
-          if (mobile) {
+        for (const [label, url] of [
+          ["Пульс кампании", "/"],
+          ["Материалы", "/materials"],
+          ["Обратная связь", "/feedback"],
+          ["Подключения, лимиты и темы", "/settings"],
+        ] as const) {
+          if (label !== "Пульс кампании") {
+            await navigation.getByRole("link", { name: label, exact: true }).click()
+            await expect(page).toHaveURL(url)
             await expect(menu).toHaveAttribute("aria-expanded", "false")
-            await expect(navigation).toBeHidden()
+            await expect(drawer).toBeHidden()
             await menu.click()
           }
+          for (const group of groups) {
+            await expect(navigation.getByText(group, { exact: true }).first()).toBeVisible()
+          }
+          for (const name of allLinks) {
+            await expect(navigation.getByRole("link", { name, exact: true })).toBeVisible()
+          }
+          await expect(navigation.locator("[aria-current='page']")).toHaveText(label)
+          await expect(navigation.locator("[aria-current='page']")).toHaveCount(1)
+          await expect(navigation.locator("details, summary")).toHaveCount(0)
+          if (label === "Подключения, лимиты и темы") {
+            await page.screenshot({ path: testInfo.outputPath("sidebar.png"), fullPage: true })
+          }
         }
-        for (const name of links) {
-          await expect(navigation.getByRole("link", { name, exact: true })).toBeVisible()
+        await page.setViewportSize({ width: 390, height: 420 })
+        expect(await drawer.evaluate(element => element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === "auto")).toBe(true)
+        const lastLink = navigation.getByRole("link", { name: "Системные логи", exact: true })
+        await lastLink.scrollIntoViewIfNeeded()
+        await expect(lastLink).toBeInViewport()
+        expect(await drawer.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+        await page.screenshot({ path: testInfo.outputPath("sidebar-short.png"), fullPage: true })
+      } else {
+        const groupsNav = page.getByRole("navigation", { name: "Разделы панели" })
+        const subNav = page.getByRole("navigation", { name: "Основная навигация" })
+        for (const step of [
+          { group: "Обзор", label: "Пульс кампании", url: "/" },
+          { group: "Знания", label: "Материалы", url: "/materials" },
+          { group: "Качество", label: "Обратная связь", url: "/feedback" },
+          { group: "Настройки", label: "Подключения, лимиты и темы", url: "/settings" },
+        ] as const) {
+          if (step.label !== "Пульс кампании") {
+            await groupsNav.getByRole("link", { name: step.group, exact: true }).click()
+            await expect(page).toHaveURL(step.url)
+          }
+          for (const group of groups) {
+            await expect(groupsNav.getByRole("link", { name: group, exact: true })).toBeVisible()
+          }
+          await expect(groupsNav.locator(".group-btn.active")).toHaveText(step.group)
+          await expect(subNav.locator("[aria-current='page']")).toHaveText(step.label)
+          await expect(subNav.locator("[aria-current='page']")).toHaveCount(1)
+          await expect(subNav.locator("details, summary")).toHaveCount(0)
         }
-        await expect(navigation.locator("[aria-current='page']")).toHaveText(label!)
-        await expect(navigation.locator("[aria-current='page']")).toHaveCount(1)
-        await expect(navigation.locator("details, summary")).toHaveCount(0)
-        if (label === "Темы") {
-          await page.screenshot({ path: testInfo.outputPath("sidebar.png"), fullPage: true })
+        const settingsNav = page.getByRole("navigation", { name: "Разделы настроек" })
+        await settingsNav.getByRole("link", { name: "Темы сообщений", exact: true }).click()
+        await expect(page).toHaveURL("/settings?section=topics")
+        await page.screenshot({ path: testInfo.outputPath("sidebar.png"), fullPage: true })
+        await settingsNav.getByRole("link", { name: "Правила и лимиты", exact: true }).click()
+        await expect(page).toHaveURL("/settings?section=rules")
+        for (const group of groups) {
+          await expect(groupsNav.getByRole("link", { name: group, exact: true })).toBeVisible()
         }
+        await expect(subNav.locator("[aria-current='page']")).toHaveText("Подключения, лимиты и темы")
+
+        await page.setViewportSize({ width: 1049, height: 420 })
+        expect(await subNav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+        await page.screenshot({ path: testInfo.outputPath("sidebar-short.png"), fullPage: true })
       }
-      await page.setViewportSize({ width: mobile ? 390 : 1049, height: 420 })
-      const sidebar = page.locator("#admin-navigation")
-      expect(await sidebar.evaluate(element => element.scrollHeight > element.clientHeight && getComputedStyle(element).overflowY === "auto")).toBe(true)
-      const lastLink = navigation.getByRole("link", { name: "Системные логи", exact: true })
-      await lastLink.scrollIntoViewIfNeeded()
-      await expect(lastLink).toBeInViewport()
-      expect(await sidebar.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
-      await page.screenshot({ path: testInfo.outputPath("sidebar-short.png"), fullPage: true })
     })
   }
 }

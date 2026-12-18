@@ -36,6 +36,7 @@ async function selectProgram(page: Page) {
 for (const average of [null, 88.5]) {
   test(`saves a historical score with average ${average}`, async ({ page, context }) => {
     const imports = await setup(context, page)
+    await page.getByRole("button", { name: "+ Добавить", exact: true }).click()
     await selectProgram(page)
     if (average !== null) {
       await page.getByLabel("Средний балл", { exact: true }).fill(String(average))
@@ -43,7 +44,7 @@ for (const average of [null, 88.5]) {
     await page.getByRole("button", { name: "Сохранить балл", exact: true }).click()
     await expect.poll(() => imports.length).toBe(1)
     expect(imports[0]).toMatchObject({ year: 2025, passing_score: 250, average_score: average })
-    await expect(page.getByText("Балл добавлен", { exact: true })).toBeVisible()
+    await expect(page.getByText("Балл добавлен", { exact: false })).toBeVisible()
   })
 }
 
@@ -54,15 +55,16 @@ for (const edit of [true, false]) {
       await page.getByRole("button", { name: "Изменить", exact: true }).click()
       await page.getByLabel("Средний балл", { exact: true }).fill("")
     } else {
+      await page.getByRole("button", { name: "+ Добавить", exact: true }).click()
       await selectProgram(page)
     }
     await page.getByRole("button", { name: "Сохранить балл", exact: true }).click()
-    await expect(page.getByText("Укажите средний балл", { exact: true })).toBeVisible()
+    await expect(page.getByText("Укажите средний балл: сохранённый средний балл можно заменить, но нельзя удалить.", { exact: false })).toBeVisible()
     expect(imports).toHaveLength(0)
     await page.getByLabel("Средний балл", { exact: true }).fill("89.5")
     await page.getByRole("button", { name: "Сохранить балл", exact: true }).click()
     await expect.poll(() => imports.length).toBe(1)
     expect(imports[0]!.average_score).toBe(89.5)
-    await expect(page.getByText("Балл обновлён", { exact: true })).toBeVisible()
+    await expect(page.getByText("Балл обновлён", { exact: false })).toBeVisible()
   })
 }

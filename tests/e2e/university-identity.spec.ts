@@ -78,15 +78,17 @@ async function universityFixture(context: BrowserContext, options: { name?: stri
 test("university save refreshes the shared brand and header without reload; drafts and conflicts retain identity", async ({ page, context }) => {
   const fixture = await universityFixture(context)
   await page.goto("/settings?section=connections")
-  const brand = page.locator(".admin-brand")
+  const brand = page.locator("header .admin-brand")
   await expect(brand).toContainText("Демо-вуз")
-  await expect(page.locator(".admin-topbar")).toBeHidden()
+  await expect(page.getByRole("button", { name: "Меню", exact: true })).toBeHidden()
+  await expect(page.locator("main")).toContainText("Демо-вуз · TG + MAX")
   await expect.poll(fixture.gets).toBe(1)
   await page.locator("#instance-UNIVERSITY_SHORT_NAME").fill("Новый вуз")
 
   await expect(brand).toContainText("Демо-вуз")
-  await page.locator(".admin-sidebar").getByRole("link", { name: "Обратная связь", exact: true }).click()
+  await page.getByRole("navigation", { name: "Разделы панели" }).getByRole("link", { name: "Качество", exact: true }).click()
   await page.getByRole("button", { name: "Продолжить редактирование" }).click()
+  await expect(page).toHaveURL(/\/settings\?section=connections$/)
   await expect(page.locator("#instance-UNIVERSITY_SHORT_NAME")).toHaveValue("Новый вуз")
   fixture.conflict()
   await page.getByRole("button", { name: /Сохранить изменения/ }).click()
@@ -97,13 +99,15 @@ test("university save refreshes the shared brand and header without reload; draf
   await expect(page.locator("#instance-UNIVERSITY_SHORT_NAME")).toHaveValue("Новый вуз")
   await page.getByRole("button", { name: /Сохранить изменения/ }).click()
   await expect(brand).toContainText("Новый вуз")
-  await expect(page.locator(".admin-topbar")).toBeHidden()
+  await expect(page.locator("main")).toContainText("Новый вуз · TG + MAX")
+  await expect(page.getByRole("button", { name: "Меню", exact: true })).toBeHidden()
   await expect(brand.locator("img")).toHaveCount(0)
   expect(fixture.gets()).toBe(5)
   expect(fixture.puts[1]).toEqual({ UNIVERSITY_SHORT_NAME: "Новый вуз" })
-  await page.locator(".admin-sidebar").getByRole("link", { name: "Обратная связь", exact: true }).click()
+  await page.getByRole("navigation", { name: "Разделы панели" }).getByRole("link", { name: "Качество", exact: true }).click()
   await expect(page).toHaveURL("/feedback")
   await expect(brand).toContainText("Новый вуз")
+  await expect(page.locator("main")).toContainText("Новый вуз · TG + MAX")
   expect(fixture.gets()).toBe(5)
 })
 
@@ -148,16 +152,13 @@ for (const scenario of [
   { label: "mobile", name: "Демо-вуз", logo: "", width: 390, theme: "light" },
   { label: "mobile-long-failed", name: "Очень длинное название университета науки и современных технологий", logo: "/missing-logo.svg", width: 390, theme: "dark" },
 ]) {
-  test(`identity stays inside sidebar (${scenario.label}, ${scenario.theme})`, async ({ page, context }, testInfo) => {
+  test(`identity stays inside header and nav (${scenario.label}, ${scenario.theme})`, async ({ page, context }, testInfo) => {
     await universityFixture(context, scenario)
     await page.setViewportSize({ width: scenario.width, height: 881 })
     await context.addInitScript(theme => localStorage.setItem("nuxt-color-mode", theme), scenario.theme)
     await page.goto("/feedback")
-    const sidebar = page.locator("#admin-navigation")
-    const brand = sidebar.locator(".admin-brand")
-    if (scenario.width === 390) {
-      await page.getByRole("button", { name: "Меню", exact: true }).click()
-    }
+    const header = page.locator("header")
+    const brand = header.locator(".admin-brand")
     await expect(brand.locator(".admin-brand-name")).toHaveText(scenario.name)
     await expect(brand).toHaveAttribute("title", fullName)
     await expect(brand).toHaveAccessibleName(`${fullName} — Панель управления`)
@@ -167,16 +168,23 @@ for (const scenario of [
       await expect(brand.locator("img")).toHaveCount(0)
       await expect(brand.locator(".admin-brand-mark")).toHaveText(Array.from(scenario.name)[0]!)
     }
-    expect(await sidebar.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    if (scenario.width !== 390) {
-      await expect(sidebar).toHaveCSS("width", "220px")
-    }
-    await page.screenshot({ path: testInfo.outputPath("identity.png"), fullPage: true })
-    await expect(sidebar.locator("[aria-current='page']")).toHaveText("Обратная связь")
     if (scenario.width === 390) {
+      await page.getByRole("button", { name: "Меню", exact: true }).click()
+      const drawer = page.locator("#journal-mobile-nav")
+      await expect(drawer).toBeVisible()
+      expect(await drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await expect(drawer.locator("[aria-current='page']")).toHaveText("Обратная связь")
+      await page.screenshot({ path: testInfo.outputPath("identity.png"), fullPage: true })
       await page.keyboard.press("Escape")
-      await expect(sidebar).toBeHidden()
+      await expect(drawer).toBeHidden()
+    } else {
+      const subNav = page.getByRole("navigation", { name: "Основная навигация" })
+      await expect(page.locator("main")).toContainText(`${scenario.name} · TG + MAX`)
+      expect(await subNav.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await expect(subNav.locator("[aria-current='page']")).toHaveText("Обратная связь")
+      await page.screenshot({ path: testInfo.outputPath("identity.png"), fullPage: true })
     }
   })
 }

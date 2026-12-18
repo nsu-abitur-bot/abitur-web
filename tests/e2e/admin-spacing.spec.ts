@@ -44,37 +44,39 @@ async function mockAdmin(context: BrowserContext, state: "loaded" | "empty" | "e
 
 test("successful empty materials only offers adding a material, including with stale query filters", async ({ page, context }) => {
   await mockAdmin(context, "empty")
-  await page.goto("/?q=old&status=ready")
+  await page.goto("/materials?q=old&status=ready")
   await expect(page.getByText("Материалов пока нет", { exact: true })).toBeVisible()
-  await expect(page.getByRole("button", { name: "Добавить материал", exact: true })).toBeVisible()
-  await expect(page.getByRole("textbox", { name: "Поиск материалов" })).toHaveCount(0)
-  await expect(page.getByRole("combobox", { name: "Состояние" })).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Проверить все", exact: true })).toHaveCount(0)
-  await expect(page.getByRole("button", { name: "Другие действия" })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true })).toBeVisible()
+  await expect(page.getByText("Ничего не найдено", { exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Сбросить фильтры", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Вперёд", exact: true })).toHaveCount(0)
 })
 
 test("filtered materials preserve toolbar and can reset search and status together", async ({ page, context }) => {
   await mockAdmin(context)
-  await page.goto("/?q=missing&status=attention")
+  await page.goto("/materials?q=missing&status=attention")
   await expect(page.getByText("Ничего не найдено", { exact: true })).toBeVisible()
-  await expect(page.getByRole("textbox", { name: "Поиск материалов" })).toHaveValue("missing")
-  await expect(page.getByRole("button", { name: "Проверить все", exact: true })).toBeVisible()
+  await expect(page.getByRole("searchbox", { name: "Поиск материалов" })).toHaveValue("missing")
+  await expect(page.getByRole("button", { name: "Проверить источники", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Сбросить фильтры" }).click()
   await expect(page.getByRole("link", { name: "Правила приёма", exact: true })).toBeVisible()
-  await expect(page).toHaveURL("/")
+  await expect(page).toHaveURL("/materials")
 })
 
 for (const state of ["loading", "error"] as const) {
   test(`materials ${state} remains distinct from successful empty data`, async ({ page, context }) => {
     const release = await mockAdmin(context, state)
-    await page.goto("/")
+    await page.goto("/materials")
     await expect(page.getByText(state === "loading" ? "Загрузка материалов…" : "Не удалось загрузить материалы", { exact: true })).toBeVisible()
     await expect(page.getByText("Материалов пока нет", { exact: true })).toHaveCount(0)
-    await expect(page.getByRole("button", { name: "Проверить все", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Проверить источники", exact: true })).toBeVisible()
+    if (state === "loading") {
+      await expect(page.getByRole("button", { name: "Проверить источники", exact: true })).toBeDisabled()
+    }
     release()
     if (state === "loading") {
       await expect(page.getByText("Материалов пока нет", { exact: true })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Проверить все", exact: true })).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "Проверить источники", exact: true })).toBeEnabled()
     } else {
       await expect(page.getByRole("button", { name: "Повторить", exact: true })).toBeVisible()
     }

@@ -9,7 +9,7 @@ export function canAccessRoute(role: Role, path: string, section?: unknown): boo
   if (publicPaths.has(path)) {
     return true
   }
-  if (path === "/settings" && (section === "team" || section === "connections")) {
+  if (path === "/team" || (path === "/settings" && (section === "team" || section === "connections"))) {
     return role === "superadmin"
   }
   if (role !== "viewer") {

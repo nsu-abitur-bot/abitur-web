@@ -36,6 +36,15 @@ async function fixture(context: BrowserContext, single = false) {
     if (url.pathname === "/api/v1/university") {
       return reply({ profile: "nsu", short_name: "НГУ", assistant_name: "Абитуриент" })
     }
+    if (url.pathname === "/api/v1/branding") {
+      return reply({ revision: 1, short_name: "НГУ", full_name: "Новосибирский государственный университет", logo_url: "", favicon_url: "", accent_color: "#4b4bd2" })
+    }
+    if (url.pathname === "/api/v1/feedback") {
+      return reply({ reports: [], total: 0 })
+    }
+    if (url.pathname === "/api/v1/content-proposals") {
+      return reply([])
+    }
     if (url.pathname === "/api/v1/messages/page") {
       requests.push(url)
       const offset = Number(url.searchParams.get("offset") ?? 0)
@@ -74,7 +83,7 @@ test("one pager reaches messages beyond 500 without loading the entire history",
   await page.getByRole("button", { name: "Последняя страница", exact: true }).click()
   await expect(page.getByText("Дальний вопрос за пределами первой выборки", { exact: true })).toBeVisible()
   expect(local.requests.at(-1)?.searchParams.get("offset")).toBe("525")
-  await page.getByRole("textbox", { name: "Поиск сообщений" }).fill("Дальний")
+  await page.getByRole("searchbox", { name: "Поиск сообщений" }).fill("Дальний")
   await expect(page.getByText("Дальний вопрос за пределами первой выборки", { exact: true })).toBeVisible()
   await expect.poll(() => local.requests.at(-1)?.searchParams.get("search")).toBe("Дальний")
   expect(local.requests.at(-1)?.searchParams.get("offset")).toBe("0")
@@ -115,12 +124,14 @@ for (const width of [1399, 1049, 390]) {
     await expect(page.locator(".messages-pagination")).toHaveCount(0)
     await expect(page.locator("[aria-invalid=\"true\"]")).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    const fields = await page.locator(".messages-date").evaluateAll(elements => elements.map((element) => {
-      const parent = element.getBoundingClientRect()
-      const input = element.querySelector("[data-slot=\"base\"]")!.getBoundingClientRect()
-      return { left: input.left - parent.left, right: parent.right - input.right }
-    }))
-    expect(fields.every(field => field.left >= -1 && field.right >= -1)).toBe(true)
+    const searchField = await page.getByRole("searchbox", { name: "Поиск сообщений" }).evaluate((input) => {
+      const parent = input.parentElement!.getBoundingClientRect()
+      const rect = input.getBoundingClientRect()
+      return { left: rect.left - parent.left, right: parent.right - rect.right, width: rect.width }
+    })
+    expect(searchField.width).toBeGreaterThan(0)
+    expect(searchField.left).toBeGreaterThanOrEqual(-1)
+    expect(searchField.right).toBeGreaterThanOrEqual(-1)
     const bounds = await page.locator(".messages-table").evaluate((root) => {
       const table = root.querySelector("table")!
       const last = table.querySelector("thead th:last-child")!

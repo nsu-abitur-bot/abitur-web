@@ -46,10 +46,10 @@ for (const theme of ["light", "dark"]) {
           }
           return route.fulfill({ headers, json: fixtures[path] ?? {} })
         })
-        await page.goto("/")
+        await page.goto("/materials")
         await expect(page.locator("html")).toHaveClass(new RegExp(theme))
-        await page.getByRole("button", { name: "Добавить материал", exact: true }).click()
-        const dialog = page.getByRole("dialog", { name: "Добавить материал", exact: true })
+        await page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true }).click()
+        const dialog = page.getByRole("dialog", { name: "Загрузить PDF / URL", exact: true })
         const before = documentReads
         const files = ["first.txt", "second.txt"].map(name => ({ name, mimeType: "text/plain", buffer: Buffer.from("Document text") }))
         if (outcome === "partial") {
@@ -60,13 +60,13 @@ for (const theme of ["light", "dark"]) {
         if (outcome === "full-success") {
           await page.keyboard.press("Escape")
           await expect(dialog).toHaveCount(0)
-          await page.getByRole("button", { name: "Добавить материал", exact: true }).click()
+          await page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true }).click()
           await expect(dialog.getByRole("button", { name: "Загрузить файлы", exact: true })).toBeDisabled()
           await page.keyboard.press("Escape")
           await expect(dialog).toHaveCount(0)
           releaseUpload()
           await expect.poll(() => documentReads).toBeGreaterThan(before)
-          await page.getByRole("button", { name: "Добавить материал", exact: true }).click()
+          await page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true }).click()
         }
         await expect(dialog).toContainText("first.txt:")
         await expect(dialog).toContainText("second.txt:")
@@ -97,7 +97,7 @@ for (const theme of ["light", "dark"]) {
         }
         await page.keyboard.press("Escape")
         await expect(dialog).toBeHidden()
-        const trigger = page.getByRole("button", { name: "Добавить материал", exact: true })
+        const trigger = page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true })
         await expect(trigger).toBeFocused()
         await trigger.click()
         await expect(dialog).toContainText(outcome === "all-skipped" ? "Duplicate document" : "Document indexed")

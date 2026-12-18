@@ -1,144 +1,184 @@
 <script setup lang="ts">
-import type { EvaluationStatus } from "~/services/evaluations"
-import { summarizeEvaluation } from "~/services/evaluations"
+import { debugRagQuery } from "~/services/rag-debug"
+import type { RagDebugMode, RagDebugQueryResponse } from "~/types/rag-debug"
+import { RAG_DEBUG_MODES } from "~/types/rag-debug"
 
-const { data, error, status, refresh } = await useAsyncData("evaluation-status", () =>
-  apiFetch<EvaluationStatus>("/api/v1/evals/status"))
-const isStarting = ref(false)
-const awaitingStart = ref(false)
-const runError = ref("")
-const isPolling = ref(false)
-const result = computed(() => data.value?.last_result)
-const summary = computed(() => summarizeEvaluation(result.value ?? {}))
-const cases = computed(() => summary.value.cases)
-const isRunning = computed(() => data.value?.is_running === true)
-const toast = useToast()
-let timer: ReturnType<typeof setInterval> | undefined
-let startChecks = 0
-let previousResult = ""
+const route = useRoute()
+const { isAdmin } = useRole()
+const { showToast } = useJournalToast()
 
-const poll = async () => {
-  if (isPolling.value || (!isRunning.value && !awaitingStart.value)) {
+const query = ref(typeof route.query.q === "string" ? route.query.q : "")
+const mode = ref<RagDebugMode>("hybrid")
+const isLoading = ref(false)
+const queryError = ref("")
+const latencyMs = ref<number | null>(null)
+const result = ref<RagDebugQueryResponse | null>(null)
+
+const tracePills = computed(() => {
+  if (!result.value) {
+    return []
+  }
+  const pills: Array<{ text: string, highlight: boolean }> = [
+    { text: `Режим: ${result.value.mode}`, highlight: true },
+    { text: `Чанков: ${result.value.chunks.length}`, highlight: true },
+    ...(latencyMs.value !== null ? [{ text: `Задержка: ${(latencyMs.value / 1000).toFixed(2)} сек`, highlight: true }] : []),
+    { text: `Сущностей: ${result.value.entities.length}`, highlight: false },
+    { text: `Связей: ${result.value.relations.length}`, highlight: false },
+    { text: `Источников: ${result.value.sources.length}`, highlight: false },
+  ]
+  if (result.value.settings.enable_rerank !== null) {
+    pills.push({
+      text: `Rerank: ${result.value.settings.enable_rerank ? "вкл" : "выкл"}`,
+      highlight: false,
+    })
+  }
+  return pills
+})
+
+async function runSandbox() {
+  const q = query.value.trim()
+  if (!q || !isAdmin.value || isLoading.value) {
     return
   }
-  isPolling.value = true
+
+  queryError.value = ""
+  isLoading.value = true
+  const startedAt = performance.now()
   try {
-    await refresh()
-    if (error.value) {
-      awaitingStart.value = false
-      return
-    }
-    if (isRunning.value || data.value?.error || (data.value?.last_result && JSON.stringify(data.value.last_result) !== previousResult)) {
-      awaitingStart.value = false
-    } else if (awaitingStart.value && ++startChecks >= 10) {
-      awaitingStart.value = false
-      runError.value = "Запуск не подтверждён. Обновите статус перед повторным запуском."
-    }
+    result.value = await debugRagQuery({
+      question: q,
+      mode: mode.value,
+    })
+    latencyMs.value = Math.round(performance.now() - startedAt)
+  } catch {
+    queryError.value = "Не удалось выполнить запрос к пайплайну. Попробуйте ещё раз."
+    showToast("Не удалось выполнить проверку")
   } finally {
-    isPolling.value = false
+    isLoading.value = false
   }
 }
 
-const refreshManually = async () => {
-  await refresh()
-  if (!error.value) {
-    runError.value = ""
+function formatScore(score: number | null | undefined) {
+  if (score === null || score === undefined) {
+    return "—"
   }
+  return score.toFixed(3)
 }
-
-const run = async () => {
-  if (isRunning.value || isStarting.value || awaitingStart.value || error.value || runError.value) {
-    return
-  }
-  isStarting.value = true
-  runError.value = ""
-  try {
-    const response = await apiFetch<{ message?: string }>("/api/v1/evals/run", { method: "POST" })
-    toast.add({ title: response.message || "Запрос на запуск принят", color: "info" })
-    previousResult = JSON.stringify(result.value ?? null)
-    startChecks = 0
-    awaitingStart.value = true
-    await poll()
-  } catch (err: unknown) {
-    runError.value = err instanceof Error ? err.message : "Не удалось запустить оценку"
-  } finally {
-    isStarting.value = false
-  }
-}
-
-onMounted(() => {
-  timer = setInterval(poll, 3000)
-})
-onUnmounted(() => {
-  if (timer) {
-    clearInterval(timer)
-  }
-})
 </script>
 
-<template lang="pug">
-ui-page(title="Тестирование" description="Замеры точности и техническая проверка ответов бота.")
-  answer-accuracy
+<template>
+  <div class="j-card p-6 space-y-4 anim-stagger">
+    <div>
+      <div class="eyebrow c-brand">
+        ПЕСОЧНИЦА ПАЙПЛАЙНА
+      </div>
+      <h1 class="text-2xl font-bold editorial-title c-ink mt-0.5">
+        Проверка ответа бота
+      </h1>
+      <p class="text-xs c-muted mt-1">
+        Живой запрос к базе знаний через RAG-диагностику с трассировкой чанков, сущностей и задержки.
+      </p>
+    </div>
 
-  u-alert(v-if="error" color="error" title="Не удалось получить статус" description="Состояние оценки неизвестно. Обновите статус перед запуском." role="alert")
-  u-alert(v-if="runError || data?.error" color="error" title="Ошибка оценки" :description="runError || data?.error || ''")
-  ui-box(title="Техническая оценка")
-    template(#right)
-      div(class="flex flex-wrap gap-2")
-        u-button(color="neutral" variant="outline" :loading="status === 'pending'" @click="refreshManually") Обновить статус
-        u-button(icon="i-lucide-play" :loading="isStarting" :disabled="isRunning || awaitingStart || !!error || !!runError || status === 'pending'" @click="run") Запустить оценку
-    div(class="admin-toolbar" aria-live="polite")
-      u-icon(v-if="isRunning || awaitingStart" name="i-lucide-loader-circle" class="animate-spin")
-      span(v-if="error") Неизвестно
-      span(v-else-if="isRunning") Оценка выполняется
-      span(v-else-if="awaitingStart") Ожидаем подтверждения запуска
-      span(v-else-if="status === 'pending'") Загружаем статус…
-      span(v-else-if="data?.error") Завершилась с ошибкой
-      span(v-else-if="runError") Запуск не подтверждён
-      span(v-else-if="result") Есть результаты последней оценки
-      span(v-else) Оценка ещё не запускалась
-    p(v-if="!error && (isRunning || awaitingStart)" class="admin-muted text-sm") Сервер не сообщает прогресс по вопросам. Статус обновляется автоматически.
+    <div v-if="!isAdmin" class="p-4 rounded-2xl c-paper border c-border text-xs c-muted">
+      Раздел доступен только администраторам.
+    </div>
 
-  ui-box(v-if="!error && status !== 'pending' && !result && !isRunning && !awaitingStart && !data?.error && !runError" title="Результаты")
-    ui-empty-state(title="Результатов оценки пока нет")
+    <template v-else>
+      <form class="flex flex-wrap gap-2" @submit.prevent="runSandbox">
+        <input
+          v-model="query"
+          type="text"
+          placeholder="Введите вопрос абитуриента для проверки…"
+          aria-label="Вопрос для проверки"
+          class="m-input flex-1 min-w-[220px] px-4 py-2.5 text-xs"
+        >
+        <select
+          v-model="mode"
+          aria-label="Режим поиска"
+          class="m-input px-3 py-2.5 text-xs font-medium cursor-pointer"
+        >
+          <option v-for="item in RAG_DEBUG_MODES" :key="item" :value="item">
+            {{ item }}
+          </option>
+        </select>
+        <button
+          type="submit"
+          class="px-5 py-2.5 rounded-xl text-xs font-semibold c-brand-btn cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          :disabled="isLoading || !query.trim()"
+        >
+          {{ isLoading ? 'Проверка…' : 'Проверить' }}
+        </button>
+      </form>
 
-  template(v-if="result")
-    ui-box(title="Последний результат")
-      div(class="admin-stat-grid")
-        div
-          p(class="admin-muted text-xs") Успешно пройдено
-          p(class="text-2xl font-semibold") {{ summary.passRate }}
-        div
-          p(class="admin-muted text-xs") Всего примеров
-          p(class="text-2xl font-semibold") {{ summary.total ?? '—' }}
-        div
-          p(class="admin-muted text-xs") Пройдено полностью
-          p(class="text-2xl font-semibold") {{ summary.passed ?? '—' }}
-      p(v-if="cases.length" class="admin-muted text-sm mt-4") Не пройдено: {{ summary.failed }} · С ошибкой: {{ summary.errors }} (по подробным результатам)
-      p(v-if="result.mode" class="admin-muted text-sm mt-4") Режим: {{ result.mode }}
-      p(v-if="result.skipped_ids?.length" class="admin-muted text-sm mt-2") Пропущены: {{ result.skipped_ids.join(', ') }}
-      p(class="admin-muted text-xs mt-2") Результат относится к последней сохранённой оценке.
+      <div v-if="queryError" role="alert" class="p-3.5 rounded-2xl c-danger-pill text-xs font-medium">
+        {{ queryError }}
+      </div>
 
-    ui-box(:title="`Примеры (${cases.length})`")
-      ui-empty-state(v-if="!cases.length" title="Подробных результатов нет" description="Сервер вернул только общий результат оценки.")
-      div(v-else class="divide-y divide-default")
-        details(v-for="(item, index) in cases" :key="String(item.id ?? index)" class="py-3")
-          summary(class="cursor-pointer flex items-start gap-3 text-sm")
-            span(class="admin-muted shrink-0") {{ item.id ?? index + 1 }}
-            span(class="flex-1") {{ item.question || 'Без вопроса' }}
-            u-badge(:color="item.error ? 'error' : item.passed === true ? 'success' : item.passed === false ? 'warning' : 'neutral'" variant="subtle") {{ item.error ? 'Ошибка' : item.passed === true ? 'Пройдено' : item.passed === false ? 'Не пройдено' : 'Нет статуса' }}
-          div(class="admin-detail mt-3 text-sm space-y-3")
-            p(v-if="item.error" class="text-error") {{ item.error }}
-            p(v-if="item.answer" class="pre-wrap-anywhere") {{ item.answer }}
-            p(v-if="item.session_id" class="admin-muted break-all") Сессия: {{ item.session_id }}
-            div(v-if="item.checks?.length" class="flex flex-wrap gap-2")
-              u-badge(v-for="(check, i) in item.checks" :key="i" :color="check.passed ? 'success' : 'warning'" variant="subtle") {{ check.kind }}: {{ check.passed ? 'пройдено' : 'не пройдено' }}
-            p(v-if="item.judge_score != null") Оценка судьи: {{ item.judge_score }}
-            p(v-if="item.reasoning" class="pre-wrap-anywhere") {{ item.reasoning }}
-            details
-              summary(class="cursor-pointer admin-muted") Все данные примера
-              pre(class="mt-2 text-xs pre-wrap-anywhere") {{ JSON.stringify(item, null, 2) }}
-    details(class="admin-panel p-4")
-      summary(class="cursor-pointer text-sm") Полный результат сервера
-      pre(class="mt-3 text-xs pre-wrap-anywhere") {{ JSON.stringify(result, null, 2) }}
+      <ui-empty-state v-if="isLoading" kind="loading" title="Выполнение запроса к базе знаний…" />
+
+      <div v-else-if="result" class="space-y-3 text-xs">
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="pill in tracePills"
+            :key="pill.text"
+            class="px-2.5 py-1 rounded-full tabular"
+            :class="pill.highlight ? 'c-brand-soft font-semibold' : 'c-paper border c-border c-muted'"
+          >{{ pill.text }}</span>
+        </div>
+
+        <div class="p-4 rounded-2xl c-paper border c-border leading-relaxed c-ink pre-wrap-anywhere">
+          {{ result.answer || "Ответ не сформирован." }}
+        </div>
+
+        <details v-if="result.sources.length" class="p-4 rounded-2xl c-paper border c-border space-y-2">
+          <summary class="cursor-pointer font-semibold c-ink">
+            Источники ответа ({{ result.sources.length }})
+          </summary>
+          <div class="space-y-2 pt-2">
+            <div
+              v-for="(source, idx) in result.sources"
+              :key="idx"
+              class="p-3 rounded-xl c-surface border c-border space-y-1"
+            >
+              <a
+                :href="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-semibold c-brand hover:underline break-anywhere"
+              >{{ source.title || source.url }}</a>
+              <p v-if="source.snippet" class="c-muted break-anywhere">
+                {{ source.snippet }}
+              </p>
+            </div>
+          </div>
+        </details>
+
+        <details v-if="result.chunks.length" class="p-4 rounded-2xl c-paper border c-border space-y-2">
+          <summary class="cursor-pointer font-semibold c-ink">
+            Извлечённые фрагменты ({{ result.chunks.length }})
+          </summary>
+          <div class="space-y-2 pt-2">
+            <div
+              v-for="chunk in result.chunks"
+              :key="chunk.index"
+              class="p-3 rounded-xl c-surface border c-border space-y-1.5"
+            >
+              <div class="flex flex-wrap justify-between gap-2 font-mono text-[11px] c-brand">
+                <span class="break-anywhere">{{ chunk.source_url || chunk.file_path || `Чанк #${chunk.index}` }}</span>
+                <span class="tabular shrink-0">rerank: {{ formatScore(chunk.rerank_score) }}</span>
+              </div>
+              <div class="c-ink leading-relaxed pre-wrap-anywhere">
+                {{ chunk.content }}
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div v-else class="p-4 rounded-2xl c-paper border c-border text-xs c-muted">
+        Введите вопрос абитуриента и нажмите «Проверить», чтобы получить реальный ответ из базы знаний и диагностику поиска.
+      </div>
+    </template>
+  </div>
 </template>

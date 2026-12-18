@@ -24,8 +24,11 @@ for (const width of [1399, 1049, 390]) {
           return route.fulfill({ headers, status: fail ? 500 : 200, json: { id: "new", ...route.request().postDataJSON() } })
         }
         const fixtures: Record<string, unknown> = {
+          "/api/v1/branding": { revision: 1, short_name: "Тестовый вуз", full_name: "Тестовый университет", logo_url: "", favicon_url: "", accent_color: "#4b4bd2" },
           "/api/v1/auth/me": { id: 1, username: "e2e-admin", role: "superadmin", is_active: true },
           "/api/v1/university": { profile: "custom", short_name: "Тестовый вуз", full_name: "Тестовый университет", assistant_name: "Помощник" },
+          "/api/v1/feedback": { reports: [], total: 0 },
+          "/api/v1/content-proposals": [],
           "/api/v1/faq": { items: Array.from({ length: 12 }, (_, i) => ({ id: String(i), question: `Вопрос о поступлении ${i}`, answer: "Подробный ответ о документах. ".repeat(30), aliases: ["Документы", "Приём"] })), total: 12 },
           "/api/v1/abbrev": { items: [{ id: "1", short: "ФИТ", full: "Факультет информационных технологий" }], total: 1 },
           "/api/v1/auth/admins": [{ id: 1, username: "e2e-admin", role: "superadmin", is_active: true }],
@@ -37,11 +40,11 @@ for (const width of [1399, 1049, 390]) {
         return route.fulfill({ headers, json: fixtures[path] ?? {} })
       })
       await page.goto("/faq")
-      const trigger = page.getByRole("button", { name: "Добавить вопрос", exact: true })
+      const trigger = page.getByRole("button", { name: "+ Добавить ответ", exact: true })
       await trigger.click()
       const dialog = page.getByRole("dialog")
       await expect(dialog).toBeVisible()
-      await expect(dialog).toContainText("Новый вопрос")
+      await expect(dialog).toContainText("Новый готовый ответ")
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
       if (mobile) {
@@ -58,7 +61,7 @@ for (const width of [1399, 1049, 390]) {
       await expect(dialog).toBeHidden()
       await expect(trigger).toBeFocused()
       await trigger.click()
-      await dialog.getByRole("button", { name: "Создать", exact: true }).click()
+      await expect(dialog.getByRole("button", { name: "Создать", exact: true })).toBeDisabled()
       expect(writes).toBe(0)
       await dialog.getByRole("textbox", { name: /^Вопрос/ }).fill("Как подать документы?")
       await dialog.getByRole("textbox", { name: /^Ответ/ }).fill("Ответ о поступлении. ".repeat(100))
@@ -67,7 +70,7 @@ for (const width of [1399, 1049, 390]) {
       await testInfo.attach("FAQ", { path: `/tmp/abitur-dialogs-36/faq-${width}-${colorScheme}.png`, contentType: "image/png" })
       fail = true
       await dialog.getByRole("button", { name: "Создать", exact: true }).click()
-      await expect(page.getByText("Произошла ошибка при сохранении", { exact: true })).toBeVisible()
+      await expect(page.getByText("Не удалось сохранить запись FAQ", { exact: false })).toBeVisible()
       await expect(dialog).toBeVisible()
       fail = false
       const before = writes
@@ -75,15 +78,15 @@ for (const width of [1399, 1049, 390]) {
       await page.keyboard.press("Enter")
       await expect(dialog).toBeHidden()
       expect(writes - before).toBe(1)
-      await page.getByRole("button", { name: "Редактировать", exact: true }).first().click()
-      await expect(dialog).toContainText("Редактирование вопроса")
+      await page.getByRole("button", { name: "Изменить", exact: true }).first().click()
+      await expect(dialog).toContainText("Редактирование ответа")
       await expect(dialog.getByRole("textbox").first()).toHaveValue("Вопрос о поступлении 0")
       await page.keyboard.press("Escape")
       await page.goto("/faculties")
-      await page.getByRole("button", { name: "Добавить факультет", exact: true }).click()
+      await page.getByRole("button", { name: "+ Добавить факультет", exact: true }).click()
       await expect(dialog).toContainText("Новый факультет")
       await page.keyboard.press("Escape")
-      await page.getByRole("button", { name: "Редактировать", exact: true }).first().click()
+      await page.getByRole("button", { name: "Редактировать факультет", exact: true }).first().click()
       await expect(dialog).toContainText("Редактирование факультета")
       await page.keyboard.press("Escape")
       const addProgram = page.getByRole("button", { name: "Добавить направление", exact: true })
@@ -97,11 +100,11 @@ for (const width of [1399, 1049, 390]) {
       await dialog.getByRole("button", { name: "Добавить", exact: true }).click()
       await expect(dialog).toBeHidden()
       await page.goto("/abbrev")
-      await page.getByRole("button", { name: "Добавить аббревиатуру", exact: true }).click()
-      await expect(dialog).toContainText("Новая аббревиатура")
+      await page.getByRole("button", { name: "+ Добавить", exact: true }).click()
+      await expect(dialog).toContainText("Новое сокращение")
       await page.keyboard.press("Escape")
-      await page.getByRole("button", { name: "Редактировать", exact: true }).first().click()
-      await expect(dialog).toContainText("Редактирование аббревиатуры")
+      await page.getByRole("button", { name: "Изменить", exact: true }).first().click()
+      await expect(dialog).toContainText("Редактирование сокращения")
       await page.keyboard.press("Escape")
       await page.goto("/settings?section=topics")
       await page.getByRole("button", { name: "Добавить тему", exact: true }).click()
@@ -120,9 +123,13 @@ for (const width of [1399, 1049, 390]) {
       await page.getByRole("button", { name: "Создать приглашение", exact: true }).click()
       await expect(dialog).toContainText("Новое приглашение")
       await page.keyboard.press("Escape")
-      await page.goto("/")
-      await page.getByRole("button", { name: "Добавить материал", exact: true }).click()
-      await expect(dialog).toContainText("Добавить материал")
+      await page.goto("/team")
+      await page.getByRole("button", { name: "+ Пригласить", exact: true }).click()
+      await expect(dialog).toContainText("Новое приглашение")
+      await page.keyboard.press("Escape")
+      await page.goto("/materials")
+      await page.getByRole("button", { name: "+ Загрузить PDF / URL", exact: true }).click()
+      await expect(dialog).toContainText("Загрузить PDF / URL")
       await dialog.getByRole("button", { name: "Добавить текст вручную" }).click()
       const manual = page.getByRole("dialog", { name: "Новый документ", exact: true })
       await expect(manual).toContainText("Новый документ")
@@ -143,11 +150,9 @@ for (const width of [1399, 1049, 390]) {
       await expect(manual).toBeHidden()
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
-      await page.getByRole("button", { name: "Действия: Правила приёма" }).click()
-      await page.getByRole("menuitem", { name: "Редактировать", exact: true }).click()
-      await expect(dialog).toContainText("Редактирование документа")
-      await dialog.getByRole("textbox").first().fill("Обновлённые правила")
-      await dialog.getByRole("button", { name: "Сохранить", exact: true }).click()
+      await page.getByRole("button", { name: "Удалить", exact: true }).first().click()
+      await expect(dialog).toContainText("Удалить материал?")
+      await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
     })
   }

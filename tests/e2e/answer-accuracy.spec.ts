@@ -75,11 +75,13 @@ test("accuracy history shows monthly values, refreshes after a run and opens the
     await route.fulfill({ status: 202, headers, json: { id: november.id } })
   })
 
-  await page.goto("/testing")
-  const accuracy = page.getByRole("heading", { name: "Точность ответов на реальные вопросы" }).locator("..").locator("..")
-  await expect(accuracy.getByText("8 из 10 точных ответов", { exact: false })).toBeVisible()
-  await expect(accuracy.getByRole("row", { name: /сентябрь 2026/ })).toContainText("0%")
-  await expect(accuracy.getByRole("row", { name: /октябрь 2026/ })).toContainText("80%")
+  await page.goto("/evals")
+  const accuracy = page.locator("#main-content")
+  const monthlyGrid = accuracy.locator(".grid").first()
+  await expect(accuracy.getByRole("heading", { name: "Эталонный набор: 80% точности" })).toBeVisible()
+  await expect(accuracy.locator("h1 + p")).toContainText("8 из 10 точных ответов")
+  await expect(monthlyGrid.locator("> div").filter({ hasText: /сентябрь 2026/ })).toContainText("0%")
+  await expect(monthlyGrid.locator("> div").filter({ hasText: /октябрь 2026/ })).toContainText("80%")
 
   await accuracy.getByRole("button", { name: /20.10.2026/ }).click()
   await accuracy.getByText("Конкурс на программы общий?").click()
@@ -87,22 +89,24 @@ test("accuracy history shows monthly values, refreshes after a run and opens the
   await expect(accuracy.getByRole("link", { name: "Источник эталона" })).toHaveAttribute("href", /education\.nsu\.ru/)
   await accuracy.getByRole("button", { name: "Закрыть подробности" }).click()
 
-  await accuracy.getByRole("button", { name: "Запустить замер" }).click()
-  await expect(accuracy.getByText("Идёт замер.", { exact: false })).toBeVisible()
-  await expect(accuracy.getByRole("button", { name: "Запустить замер" })).toBeDisabled()
+  await accuracy.getByRole("button", { name: "Запустить прогон" }).click()
+  await expect(accuracy.getByText("Идёт замер точности.", { exact: false })).toBeVisible()
+  await expect(accuracy.getByRole("button", { name: "Выполняется прогон…" })).toBeDisabled()
   await expect(accuracy.getByText("Выполняется", { exact: true })).toBeVisible()
   local.overrides[endpoint] = {
     ...completed,
     monthly: [{ month: "2026-11", run: november }, ...completed.monthly],
     runs: [november, ...completed.runs],
   }
-  await expect(accuracy.getByText("9 из 10 точных ответов", { exact: false })).toBeVisible()
-  await expect(accuracy.getByRole("row", { name: /ноябрь 2026/ })).toContainText("90%")
+  await expect(accuracy.getByRole("heading", { name: "Эталонный набор: 90% точности" })).toBeVisible()
+  await expect(accuracy.locator("h1 + p")).toContainText("9 из 10 точных ответов")
+  await expect(monthlyGrid.locator("> div").filter({ hasText: /ноябрь 2026/ })).toContainText("90%")
   const desktop = await page.screenshot({ path: testInfo.outputPath("accuracy-desktop.png"), fullPage: true })
   await testInfo.attach("История прогонов на компьютере", { body: desktop, contentType: "image/png" })
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(accuracy.getByRole("heading", { name: "История прогонов" })).toBeVisible()
+  await expect(accuracy.getByRole("heading", { name: "Все запуски оценки" })).toBeVisible()
+  await expect(accuracy.getByText("ИСТОРИЯ ПРОГОНОВ", { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   const mobile = await page.screenshot({ path: testInfo.outputPath("accuracy-mobile.png"), fullPage: true })
   await testInfo.attach("История прогонов на телефоне", { body: mobile, contentType: "image/png" })
