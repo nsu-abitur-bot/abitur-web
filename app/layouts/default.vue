@@ -3,7 +3,6 @@ import { onKeyStroke } from "@vueuse/core"
 
 import { listContentProposals } from "~/services/content-proposals"
 import { listFeedbackReports } from "~/services/feedback"
-import { resolveBrandMedia } from "~/utils/branding"
 
 interface NavItem {
   to: string
@@ -23,17 +22,11 @@ const colorMode = useColorMode()
 const token = useAuthToken()
 const { isAdmin, isSuperadmin } = useRole()
 const { data: university } = useBranding()
-const apiBase = useApiBaseUrl()
 const { toastMessage, toastVisible } = useJournalToast()
 
 const universityName = computed(() => university.value?.short_name?.trim() || university.value?.full_name?.trim() || "Инфовуз")
 const universityTitle = computed(() => university.value?.full_name?.trim() || universityName.value)
 const universityInitial = computed(() => Array.from(universityName.value)[0]?.toLocaleUpperCase() || "И")
-const logoUrl = computed(() => resolveBrandMedia(university.value?.logo_url, apiBase))
-const logoFailed = ref(false)
-watch(logoUrl, () => {
-  logoFailed.value = false
-})
 
 const isDark = computed(() => colorMode.value === "dark")
 const roleLabel = computed(() => (isSuperadmin.value ? "Суперадмин" : isAdmin.value ? "Администратор" : "Наблюдатель"))
@@ -191,24 +184,14 @@ async function logout() {
           :aria-label="`${universityTitle} — Панель управления`"
         >
           <span
-            class="admin-brand-mark w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm text-white c-brand-bg shrink-0 overflow-hidden"
-            :class="{ 'has-logo': logoUrl && !logoFailed }"
+            class="admin-brand-mark shrink-0"
             aria-hidden="true"
           >
-            <img
-              v-if="logoUrl && !logoFailed"
-              :src="logoUrl"
-              alt=""
-              class="w-full h-full object-contain"
-              fetchpriority="high"
-              decoding="sync"
-              @error="logoFailed = true"
-            >
-            <span v-else>{{ universityInitial }}</span>
+            <brand-mark :letter="universityInitial" />
           </span>
           <span class="min-w-0">
-            <span class="admin-brand-name block font-bold text-sm leading-tight c-ink truncate">{{ universityName }}</span>
-            <small class="block text-[11px] c-muted truncate">Панель управления</small>
+            <span class="admin-brand-name block font-extrabold text-[15px] leading-tight tracking-tight truncate">{{ universityName }}</span>
+            <small class="block text-[11px] c-muted truncate">Инфовуз · Панель управления</small>
           </span>
         </nuxt-link>
 

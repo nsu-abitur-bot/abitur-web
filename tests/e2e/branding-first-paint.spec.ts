@@ -34,8 +34,7 @@ for (const path of ["/login", "/feedback"]) {
             if (name || form) {
               frames.push({
                 name: name?.textContent,
-                letter: document.querySelector(".admin-brand-mark > span")?.textContent,
-                logo: document.querySelector(".admin-brand img")?.getAttribute("src"),
+                hasMark: Boolean(document.querySelector(".admin-brand-mark svg.brand-mark-svg")),
                 primary: getComputedStyle(document.documentElement).getPropertyValue("--ui-color-primary-600").trim(),
                 icon: document.querySelector("link[rel=\"icon\"]")?.getAttribute("href"),
               })
@@ -93,8 +92,7 @@ for (const path of ["/login", "/feedback"]) {
             await expect(page.getByRole("heading", { name: "Вход в систему" })).toBeVisible()
           } else {
             await expect(page.locator(".admin-brand-name")).toHaveText(fixture.short_name)
-            await expect(page.locator(".admin-brand img")).toHaveAttribute("src", api + fixture.logo_url)
-            await expect(page.locator(".admin-brand-mark > span")).toHaveCount(0)
+            await expect(page.locator(".admin-brand-mark svg.brand-mark-svg")).toBeVisible()
           }
           await expect(page.locator("html")).toHaveClass(new RegExp(theme))
           await expect(page).toHaveTitle(fixture.short_name)
@@ -102,19 +100,15 @@ for (const path of ["/login", "/feedback"]) {
           await expect(page.locator("link[rel=\"icon\"]")).toHaveCount(1)
           await page.screenshot({ path: testInfo.outputPath("first-client-logo-pending.png") })
           releaseLogo!()
-          if (path !== "/login") {
-            await expect(page.locator(".admin-brand img")).toHaveJSProperty("naturalWidth", 1)
-          }
           await page.screenshot({ path: testInfo.outputPath("logo-ready.png") })
-          const frames = await page.evaluate(() => (window as unknown as { brandFrames: { name?: string, letter?: string, logo?: string, primary: string, icon: string }[] }).brandFrames)
+          const frames = await page.evaluate(() => (window as unknown as { brandFrames: { name?: string, hasMark?: boolean, primary: string, icon: string }[] }).brandFrames)
           expect(frames.length).toBeGreaterThan(0)
           for (const frame of frames) {
             expect(frame.primary.toLowerCase()).toBe(brandPalette(fixture.accent_color)[600].toLowerCase())
             expect(frame.icon).toBe(api + fixture.favicon_url)
             if (frame.name !== undefined) {
               expect(frame.name).toBe(fixture.short_name)
-              expect(frame.letter).toBeUndefined()
-              expect(frame.logo).toBe(api + fixture.logo_url)
+              expect(frame.hasMark).toBe(true)
             }
           }
           await testInfo.attach("early-frames.json", { body: JSON.stringify(frames), contentType: "application/json" })

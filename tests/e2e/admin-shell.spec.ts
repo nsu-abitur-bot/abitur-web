@@ -110,27 +110,30 @@ for (const colorScheme of ["light", "dark"] as const) {
   }
 }
 
-for (const logo of ["/nsu/logo-green.svg", "/wide-logo.svg"]) {
-  test(`logo has no clipping mask: ${logo}`, async ({ page, context }, testInfo) => {
-    await context.request.post("http://127.0.0.1:9465/__test/branding", { data: { brand: { revision: 50, short_name: "НГУ", full_name: "Новосибирский государственный университет", logo_url: `http://127.0.0.1:9464${logo}`, favicon_url: "", accent_color: "#72c81e" } } })
+for (const brandCase of [
+  { label: "nsu", short_name: "НГУ", full_name: "Новосибирский государственный университет", accent_color: "#72c81e" },
+  { label: "infovuz", short_name: "Инфовуз", full_name: "Инфовуз", accent_color: "#4e851b" },
+]) {
+  test(`brand speech-bubble mark has no clipping mask: ${brandCase.label}`, async ({ page, context }, testInfo) => {
+    await context.request.post("http://127.0.0.1:9465/__test/branding", { data: { brand: { revision: 50, short_name: brandCase.short_name, full_name: brandCase.full_name, logo_url: "", favicon_url: "", accent_color: brandCase.accent_color } } })
     await context.addCookies([{ name: "abitur-token", value: "e2e-local-admin-token", domain: "127.0.0.1", path: "/" }])
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url())
       if (url.hostname !== "127.0.0.1" || !["9464", "9465"].includes(url.port)) {
         return route.abort()
       }
-      return url.pathname === "/wide-logo.svg"
-        ? route.fulfill({ contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"40\"><rect width=\"160\" height=\"40\" fill=\"green\"/><path d=\"M0 0H160V40H0Z\" fill=\"none\" stroke=\"red\" stroke-width=\"4\"/></svg>" })
-        : route.continue()
+      return route.continue()
     })
     try {
       await page.goto("/feedback")
       const mark = page.locator(".admin-brand-mark")
-      await expect(mark.locator("img")).toBeVisible()
-      await expect.poll(() => mark.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
+      const svg = mark.locator("svg.brand-mark-svg")
+      await expect(svg).toBeVisible()
       await expect(mark).toHaveCSS("border-radius", "0px")
       await expect(mark).toHaveCSS("overflow", "visible")
-      await expect(mark.locator("img")).toHaveCSS("object-fit", "contain")
+      const box = (await svg.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(32)
+      expect(box.height).toBeGreaterThanOrEqual(32)
       await page.screenshot({ path: testInfo.outputPath("logo.png") })
     } finally {
       await context.request.post("http://127.0.0.1:9465/__test/branding", { data: {} })

@@ -162,11 +162,11 @@ for (const scenario of [
     await expect(brand.locator(".admin-brand-name")).toHaveText(scenario.name)
     await expect(brand).toHaveAttribute("title", fullName)
     await expect(brand).toHaveAccessibleName(`${fullName} — Панель управления`)
-    if (scenario.logo === logo) {
-      await expect(brand.locator("img")).toHaveJSProperty("naturalWidth", 80)
-    } else {
-      await expect(brand.locator("img")).toHaveCount(0)
-      await expect(brand.locator(".admin-brand-mark")).toHaveText(Array.from(scenario.name)[0]!)
+    await expect(brand.locator("img")).toHaveCount(0)
+    await expect(brand.locator(".admin-brand-mark svg.brand-mark-svg")).toBeVisible()
+    const initial = Array.from(scenario.name)[0]!.toLocaleUpperCase()
+    if (initial !== "И") {
+      await expect(brand.locator(".admin-brand-mark")).toHaveText(initial)
     }
     expect(await header.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
