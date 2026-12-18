@@ -67,7 +67,7 @@ const initial = computed(() => Array.from(draft.value.UNIVERSITY_SHORT_NAME || d
         <label for="brand-hex" class="block text-sm font-medium">Акцентный цвет</label>
         <div class="flex flex-wrap gap-2 items-center">
           <input v-model="draft.UNIVERSITY_ACCENT_COLOR" aria-label="Выбрать акцентный цвет" type="color" class="h-9 w-10 cursor-pointer">
-          <input id="brand-hex" v-model="draft.UNIVERSITY_ACCENT_COLOR" maxlength="7" pattern="#[0-9a-fA-F]{6}" class="instance-control w-28" placeholder="#4e851b">
+          <input id="brand-hex" v-model="draft.UNIVERSITY_ACCENT_COLOR" maxlength="7" pattern="#[0-9a-fA-F]{6}" class="instance-control w-28" placeholder="#4b4bd2">
           <u-button variant="ghost" color="neutral" @click="draft.UNIVERSITY_ACCENT_COLOR = DEFAULT_ACCENT">Сбросить</u-button>
         </div>
       </div>

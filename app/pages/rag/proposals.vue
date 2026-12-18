@@ -41,25 +41,21 @@ onMounted(refresh)
 </script>
 
 <template lang="pug">
-ui-page(title="Предложения" eyebrow="Автопарсер сайта" description="Материалы модели и парсеров добавляются в базу знаний после проверки редактором.")
+ui-page(title="Предложения" description="Материалы модели и парсеров добавляются в базу знаний после проверки редактором.")
   template(#actions)
-    u-button(color="neutral" variant="outline" icon="i-lucide-refresh-cw" class="rounded-full" :loading="loading" @click="refresh") Обновить
+    u-button(color="neutral" variant="outline" icon="i-lucide-refresh-cw" :loading="loading" @click="refresh") Обновить
   u-alert(v-if="error" color="error" title="Ошибка" :description="error" role="alert")
-  ui-empty-state(v-if="loading && !proposals.length" kind="loading" title="Загружаем предложения…")
-  ui-empty-state(v-else-if="!loading && !proposals.length && !error" title="Новых предложений нет")
-  ui-box(v-else-if="proposals.length" :title="`Предложения по обновлению (${proposals.length})`" eyebrow="Очередь на ревью")
-    div(class="space-y-3")
-      article(v-for="proposal in proposals" :key="proposal.id" class="admin-sage-card space-y-3")
-        div(class="flex flex-wrap items-start justify-between gap-3")
-          div(class="space-y-1.5 min-w-0 flex-1")
-            div(class="flex flex-wrap items-center gap-2")
-              h2(class="text-base font-bold break-anywhere") {{ proposal.title }}
-              span(class="px-2.5 py-0.5 rounded-full text-xs font-semibold admin-pill-brand shrink-0") {{ proposal.source === 'model' ? 'Модель' : 'Парсер' }}
-            a(v-if="proposal.source_url" :href="proposal.source_url" target="_blank" rel="noopener noreferrer" class="admin-mono-code text-xs hover:underline break-all block") {{ proposal.source_url }}
-            p(v-else class="admin-muted text-xs") Источник не указан
-          div(class="flex flex-wrap items-center gap-2 shrink-0")
-            u-button(color="primary" class="rounded-full font-semibold" :loading="reviewing === proposal.id" :disabled="!!reviewing" @click="decide(proposal, 'approve')") Принять
-            u-button(color="neutral" variant="ghost" class="rounded-full" :disabled="!!reviewing" @click="decide(proposal, 'reject')") Отклонить
-        pre(class="whitespace-pre-wrap break-words max-h-80 overflow-auto text-xs leading-relaxed") {{ proposal.text }}
-        p(class="admin-muted text-xs") Получено: {{ new Date(proposal.created_at).toLocaleString('ru-RU') }}
+  ui-empty-state(v-if="!loading && !proposals.length && !error" title="Новых предложений нет")
+  div(v-if="loading" class="admin-muted") Загружаем предложения…
+  div(v-for="proposal in proposals" :key="proposal.id" class="rounded-lg border border-default p-4 space-y-3")
+    div(class="flex flex-wrap items-center gap-2")
+      h2(class="text-lg font-semibold") {{ proposal.title }}
+      u-badge(color="neutral" variant="subtle") {{ proposal.source === 'model' ? 'Модель' : 'Парсер' }}
+    a(v-if="proposal.source_url" :href="proposal.source_url" target="_blank" rel="noopener noreferrer" class="text-primary underline break-all") Источник
+    p(v-else class="admin-muted text-sm") Источник не указан
+    pre(class="whitespace-pre-wrap break-words max-h-80 overflow-auto text-sm") {{ proposal.text }}
+    p(class="admin-muted text-xs") Получено: {{ new Date(proposal.created_at).toLocaleString('ru-RU') }}
+    div(class="flex gap-2")
+      u-button(color="success" :loading="reviewing === proposal.id" :disabled="!!reviewing" @click="decide(proposal, 'approve')") Принять
+      u-button(color="error" variant="outline" :disabled="!!reviewing" @click="decide(proposal, 'reject')") Отклонить
 </template>

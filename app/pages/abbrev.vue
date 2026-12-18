@@ -1,4 +1,4 @@
 <template lang="pug">
-ui-page(title="Сокращения" eyebrow="Нормализация запросов")
+ui-page(title="Сокращения")
   abbrev-list
 </template>

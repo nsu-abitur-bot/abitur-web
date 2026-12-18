@@ -11,8 +11,7 @@ test("statistics opens while popular questions are pending and other blocks stay
   local.overrides["/api/v1/users/count-stats"] = { day: 17 }
   try {
     await page.goto("/feedback")
-    await page.getByRole("navigation", { name: "Разделы панели" }).getByRole("link", { name: "Обзор", exact: true }).click()
-    await page.getByRole("navigation", { name: "Основная навигация" }).getByRole("link", { name: "Статистика", exact: true }).click()
+    await page.getByRole("link", { name: "Статистика", exact: true }).click()
     await expect.poll(() => local.requested.has("/api/v1/logs/popular")).toBe(true)
     await expect(page.getByRole("heading", { name: "Статистика", exact: true })).toBeVisible({ timeout: 2000 })
     await expect(page.getByText("Количество новых пользователей", { exact: true })).toBeVisible()

@@ -80,12 +80,12 @@ test("university save refreshes the shared brand and header without reload; draf
   await page.goto("/settings?section=connections")
   const brand = page.locator(".admin-brand")
   await expect(brand).toContainText("Демо-вуз")
-  await expect(page.getByRole("button", { name: "Меню", exact: true })).toBeHidden()
+  await expect(page.locator(".admin-topbar")).toBeHidden()
   await expect.poll(fixture.gets).toBe(1)
   await page.locator("#instance-UNIVERSITY_SHORT_NAME").fill("Новый вуз")
 
   await expect(brand).toContainText("Демо-вуз")
-  await page.locator(".admin-masthead").getByRole("link", { name: "Качество", exact: true }).click()
+  await page.locator(".admin-sidebar").getByRole("link", { name: "Обратная связь", exact: true }).click()
   await page.getByRole("button", { name: "Продолжить редактирование" }).click()
   await expect(page.locator("#instance-UNIVERSITY_SHORT_NAME")).toHaveValue("Новый вуз")
   fixture.conflict()
@@ -97,11 +97,11 @@ test("university save refreshes the shared brand and header without reload; draf
   await expect(page.locator("#instance-UNIVERSITY_SHORT_NAME")).toHaveValue("Новый вуз")
   await page.getByRole("button", { name: /Сохранить изменения/ }).click()
   await expect(brand).toContainText("Новый вуз")
-  await expect(page.getByRole("button", { name: "Меню", exact: true })).toBeHidden()
+  await expect(page.locator(".admin-topbar")).toBeHidden()
   await expect(brand.locator("img")).toHaveCount(0)
   expect(fixture.gets()).toBe(5)
   expect(fixture.puts[1]).toEqual({ UNIVERSITY_SHORT_NAME: "Новый вуз" })
-  await page.locator(".admin-masthead").getByRole("link", { name: "Качество", exact: true }).click()
+  await page.locator(".admin-sidebar").getByRole("link", { name: "Обратная связь", exact: true }).click()
   await expect(page).toHaveURL("/feedback")
   await expect(brand).toContainText("Новый вуз")
   expect(fixture.gets()).toBe(5)
@@ -148,14 +148,13 @@ for (const scenario of [
   { label: "mobile", name: "Демо-вуз", logo: "", width: 390, theme: "light" },
   { label: "mobile-long-failed", name: "Очень длинное название университета науки и современных технологий", logo: "/missing-logo.svg", width: 390, theme: "dark" },
 ]) {
-  test(`identity stays inside masthead (${scenario.label}, ${scenario.theme})`, async ({ page, context }, testInfo) => {
+  test(`identity stays inside sidebar (${scenario.label}, ${scenario.theme})`, async ({ page, context }, testInfo) => {
     await universityFixture(context, scenario)
     await page.setViewportSize({ width: scenario.width, height: 881 })
     await context.addInitScript(theme => localStorage.setItem("nuxt-color-mode", theme), scenario.theme)
     await page.goto("/feedback")
-    const masthead = page.locator(".admin-masthead")
-    const brand = masthead.locator(".admin-brand")
-    const drawer = page.locator("#admin-navigation")
+    const sidebar = page.locator("#admin-navigation")
+    const brand = sidebar.locator(".admin-brand")
     if (scenario.width === 390) {
       await page.getByRole("button", { name: "Меню", exact: true }).click()
     }
@@ -168,19 +167,16 @@ for (const scenario of [
       await expect(brand.locator("img")).toHaveCount(0)
       await expect(brand.locator(".admin-brand-mark")).toHaveText(Array.from(scenario.name)[0]!)
     }
-    expect(await masthead.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await sidebar.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     if (scenario.width !== 390) {
-      await expect(masthead.locator(".admin-nav-wrap")).toHaveCSS("max-width", "1440px")
-      await expect(masthead.locator(".admin-masthead-sub [aria-current='page']")).toHaveText("Обратная связь")
-    } else {
-      expect(await drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-      await expect(drawer.locator("[aria-current='page']")).toHaveText("Обратная связь")
+      await expect(sidebar).toHaveCSS("width", "220px")
     }
     await page.screenshot({ path: testInfo.outputPath("identity.png"), fullPage: true })
+    await expect(sidebar.locator("[aria-current='page']")).toHaveText("Обратная связь")
     if (scenario.width === 390) {
       await page.keyboard.press("Escape")
-      await expect(drawer).toBeHidden()
+      await expect(sidebar).toBeHidden()
     }
   })
 }

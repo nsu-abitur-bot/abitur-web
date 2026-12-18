@@ -111,17 +111,16 @@ const totalTokens = computed(() => statsData.value?.total ?? 0)
 </script>
 
 <template lang="pug">
-ui-box(title="Потребление токенов" eyebrow="РАСХОД ТОКЕНОВ" class="w-full min-w-0")
-  div(class="mb-3 px-3 py-2 rounded-xl border border-[var(--admin-rule)] bg-[var(--admin-canvas)] flex items-center justify-between gap-2 text-xs")
-    span(class="admin-muted") Всего за период
-    span(class="font-bold tabular-nums") {{ formatTokens(totalTokens) }} токенов
+ui-box(title="Потребление токенов" class="w-full min-w-0")
+  div(class="mb-3 text-sm opacity-70")
+    | Всего за период: <b>{{ formatTokens(totalTokens) }}</b> токенов
 
   template(#right)
     u-button(icon="i-lucide-refresh-cw" aria-label="Обновить график" color="neutral" variant="ghost" :loading="status === 'pending'" @click="() => refresh()")
   ui-empty-state(v-if="error" kind="error" title="Не удалось загрузить статистику")
   ui-empty-state(v-else-if="status === 'pending'" kind="loading" title="Загрузка статистики…")
   ui-empty-state(v-else-if="!statsData?.buckets?.length" title="Нет данных за выбранный период")
-  div(v-else class="h-48 max-h-[195px] w-full")
+  div(v-else class="h-52 w-full")
     chart-line(v-if="chartData" :data="chartData" :options="chartOptions")
 
   div(class="mt-4 overflow-x-auto")

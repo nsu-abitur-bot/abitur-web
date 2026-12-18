@@ -77,19 +77,16 @@ onUnmounted(() => {
 </script>
 
 <template lang="pug">
-ui-page(title="Тестирование" eyebrow="Автооценка (Evals)" description="Замеры точности и техническая проверка ответов бота.")
+ui-page(title="Тестирование" description="Замеры точности и техническая проверка ответов бота.")
   answer-accuracy
 
   u-alert(v-if="error" color="error" title="Не удалось получить статус" description="Состояние оценки неизвестно. Обновите статус перед запуском." role="alert")
   u-alert(v-if="runError || data?.error" color="error" title="Ошибка оценки" :description="runError || data?.error || ''")
-  section.admin-panel(class="space-y-4")
-    div(class="flex flex-wrap items-center justify-between gap-3")
-      div
-        p.admin-eyebrow Пайплайн
-        h2(class="text-lg font-bold tracking-[-0.03em] mt-0.5") Техническая оценка
+  ui-box(title="Техническая оценка")
+    template(#right)
       div(class="flex flex-wrap gap-2")
-        u-button(color="neutral" variant="outline" class="rounded-full" :loading="status === 'pending'" @click="refreshManually") Обновить статус
-        u-button(icon="i-lucide-play" class="rounded-full" :loading="isStarting" :disabled="isRunning || awaitingStart || !!error || !!runError || status === 'pending'" @click="run") Запустить оценку
+        u-button(color="neutral" variant="outline" :loading="status === 'pending'" @click="refreshManually") Обновить статус
+        u-button(icon="i-lucide-play" :loading="isStarting" :disabled="isRunning || awaitingStart || !!error || !!runError || status === 'pending'" @click="run") Запустить оценку
     div(class="admin-toolbar" aria-live="polite")
       u-icon(v-if="isRunning || awaitingStart" name="i-lucide-loader-circle" class="animate-spin")
       span(v-if="error") Неизвестно
@@ -106,50 +103,42 @@ ui-page(title="Тестирование" eyebrow="Автооценка (Evals)" 
     ui-empty-state(title="Результатов оценки пока нет")
 
   template(v-if="result")
-    ui-box(title="Последний результат" eyebrow="Сводка прогона")
-      div(class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs")
-        div.admin-sage-card
-          p(class="admin-muted") Успешно пройдено
-          p(class="admin-kpi-value mt-1 text-[var(--admin-primary)]") {{ summary.passRate }}
-        div.admin-sage-card
-          p(class="admin-muted") Всего примеров
-          p(class="admin-kpi-value mt-1") {{ summary.total ?? '—' }}
-        div.admin-sage-card
-          p(class="admin-muted") Пройдено полностью
-          p(class="admin-kpi-value mt-1") {{ summary.passed ?? '—' }}
+    ui-box(title="Последний результат")
+      div(class="admin-stat-grid")
+        div
+          p(class="admin-muted text-xs") Успешно пройдено
+          p(class="text-2xl font-semibold") {{ summary.passRate }}
+        div
+          p(class="admin-muted text-xs") Всего примеров
+          p(class="text-2xl font-semibold") {{ summary.total ?? '—' }}
+        div
+          p(class="admin-muted text-xs") Пройдено полностью
+          p(class="text-2xl font-semibold") {{ summary.passed ?? '—' }}
       p(v-if="cases.length" class="admin-muted text-sm mt-4") Не пройдено: {{ summary.failed }} · С ошибкой: {{ summary.errors }} (по подробным результатам)
       p(v-if="result.mode" class="admin-muted text-sm mt-4") Режим: {{ result.mode }}
       p(v-if="result.skipped_ids?.length" class="admin-muted text-sm mt-2") Пропущены: {{ result.skipped_ids.join(', ') }}
       p(class="admin-muted text-xs mt-2") Результат относится к последней сохранённой оценке.
 
-    ui-box(:title="`Примеры (${cases.length})`" eyebrow="Детализация")
+    ui-box(:title="`Примеры (${cases.length})`")
       ui-empty-state(v-if="!cases.length" title="Подробных результатов нет" description="Сервер вернул только общий результат оценки.")
-      div(v-else class="space-y-2.5")
-        details.admin-sage-card(v-for="(item, index) in cases" :key="String(item.id ?? index)")
+      div(v-else class="divide-y divide-default")
+        details(v-for="(item, index) in cases" :key="String(item.id ?? index)" class="py-3")
           summary(class="cursor-pointer flex items-start gap-3 text-sm")
-            span(class="admin-muted shrink-0 tabular-nums") {{ item.id ?? index + 1 }}
-            span(class="flex-1 font-medium") {{ item.question || 'Без вопроса' }}
-            span(
-              class="px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0"
-              :class="item.error ? 'admin-pill-danger' : item.passed === true ? 'admin-pill-brand' : item.passed === false ? 'admin-pill-warn' : 'border border-[var(--admin-rule)] bg-[var(--admin-panel)] admin-muted'"
-            ) {{ item.error ? 'Ошибка' : item.passed === true ? 'Пройдено' : item.passed === false ? 'Не пройдено' : 'Нет статуса' }}
-          div(class="mt-3 pt-3 border-t border-[var(--admin-rule)] text-sm space-y-3")
+            span(class="admin-muted shrink-0") {{ item.id ?? index + 1 }}
+            span(class="flex-1") {{ item.question || 'Без вопроса' }}
+            u-badge(:color="item.error ? 'error' : item.passed === true ? 'success' : item.passed === false ? 'warning' : 'neutral'" variant="subtle") {{ item.error ? 'Ошибка' : item.passed === true ? 'Пройдено' : item.passed === false ? 'Не пройдено' : 'Нет статуса' }}
+          div(class="admin-detail mt-3 text-sm space-y-3")
             p(v-if="item.error" class="text-error") {{ item.error }}
             p(v-if="item.answer" class="pre-wrap-anywhere") {{ item.answer }}
             p(v-if="item.session_id" class="admin-muted break-all") Сессия: {{ item.session_id }}
             div(v-if="item.checks?.length" class="flex flex-wrap gap-2")
-              span(
-                v-for="(check, i) in item.checks"
-                :key="i"
-                class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                :class="check.passed ? 'admin-pill-brand' : 'admin-pill-warn'"
-              ) {{ check.kind }}: {{ check.passed ? 'пройдено' : 'не пройдено' }}
+              u-badge(v-for="(check, i) in item.checks" :key="i" :color="check.passed ? 'success' : 'warning'" variant="subtle") {{ check.kind }}: {{ check.passed ? 'пройдено' : 'не пройдено' }}
             p(v-if="item.judge_score != null") Оценка судьи: {{ item.judge_score }}
             p(v-if="item.reasoning" class="pre-wrap-anywhere") {{ item.reasoning }}
             details
               summary(class="cursor-pointer admin-muted") Все данные примера
               pre(class="mt-2 text-xs pre-wrap-anywhere") {{ JSON.stringify(item, null, 2) }}
-    details(class="admin-panel")
-      summary(class="cursor-pointer text-sm font-medium") Полный результат сервера
+    details(class="admin-panel p-4")
+      summary(class="cursor-pointer text-sm") Полный результат сервера
       pre(class="mt-3 text-xs pre-wrap-anywhere") {{ JSON.stringify(result, null, 2) }}
 </template>

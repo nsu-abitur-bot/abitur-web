@@ -19,22 +19,22 @@ const handleUpdated = () => {
 </script>
 
 <template lang="pug">
-div(class="admin-sage-card p-3.5 rounded-2xl flex items-center justify-between gap-2 min-w-0")
+div(class="py-3")
   ui-form-dialog(v-model:open="isEditing" size="compact" title="Редактирование аббревиатуры")
     template(#body)
       abbrev-form(:initial-data="item" @submit="handleUpdated" @cancel="isEditing = false")
 
-  span(class="admin-mono-code text-sm shrink-0") {{ props.item.short }}
-  div(class="flex items-center justify-end gap-1.5 min-w-0 flex-1")
-    span(class="text-xs text-right break-anywhere min-w-0") {{ props.item.full }}
-    div(class="flex gap-0.5 shrink-0")
+  div(class="flex items-center gap-4")
+    div(class="shrink-0")
+      u-badge(color="primary" variant="subtle" size="lg" class="font-mono font-medium text-sm") {{ props.item.short }}
+    div(class="flex-1 text-gray-700 dark:text-gray-300") {{ props.item.full }}
+    div(class="flex gap-2 shrink-0")
       u-button(
         aria-label="Редактировать"
         icon="i-heroicons-pencil-square"
         color="neutral"
         variant="ghost"
-        size="xs"
-        class="rounded-full"
+        size="sm"
         @click="isEditing = true"
       )
       u-modal(
@@ -46,11 +46,10 @@ div(class="admin-sage-card p-3.5 rounded-2xl flex items-center justify-between g
           icon="i-heroicons-trash"
           color="error"
           variant="ghost"
-          size="xs"
-          class="rounded-full"
+          size="sm"
         )
         template(#footer="{ close }")
           div(class="flex justify-end gap-2 w-full")
-            u-button(color="neutral" variant="ghost" class="rounded-full" @click="close") Отмена
-            u-button(color="error" class="rounded-full" @click="emit('delete'); close()") Удалить
+            u-button(color="neutral" variant="ghost" @click="close") Отмена
+            u-button(color="error" @click="emit('delete'); close()") Удалить
 </template>

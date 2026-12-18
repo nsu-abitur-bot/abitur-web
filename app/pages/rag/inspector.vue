@@ -49,12 +49,10 @@ const formatScore = (score: number | null | undefined) => {
 const getChunkLabel = (chunk: RagDebugQueryResponse["chunks"][number]) => {
   return chunk.source_url || chunk.file_path || `Чанк №${chunk.index}`
 }
-
-const formatChunkId = (index: number) => `chunk #${String(index).padStart(3, "0")}`
 </script>
 
 <template lang="pug">
-ui-page(title="Инспектор RAG" eyebrow="Песочница пайплайна" description="Поиск и генерация ответа моделью. Диагностика RAG без полного пути бота; запрос может расходовать токены.")
+ui-page(title="Инспектор RAG" description="Поиск и генерация ответа моделью. Диагностика RAG без полного пути бота; запрос может расходовать токены.")
   u-alert(
     v-if="!isAdmin"
     color="warning"
@@ -65,7 +63,7 @@ ui-page(title="Инспектор RAG" eyebrow="Песочница пайпла�
   )
 
   template(v-else)
-    ui-box(title="Проверка ответа и поиска" eyebrow="Запрос в LightRAG")
+    ui-box(title="Запрос")
       div(class="space-y-4")
         u-form-field(label="Вопрос")
           u-textarea(
@@ -82,12 +80,11 @@ ui-page(title="Инспектор RAG" eyebrow="Песочница пайпла�
           u-button(
             color="primary"
             icon="i-heroicons-play"
-            class="rounded-full font-semibold"
             :loading="isLoading"
             :disabled="!question.trim()"
             @click="handleRun"
           ) Выполнить
-        p(class="text-xs admin-muted")
+        p(class="text-xs text-gray-500 dark:text-gray-400")
           | Сравните, появляются ли чанки документа в разных режимах (например, hybrid и mix).
 
     ui-empty-state(v-if="queryError" kind="error" :title="queryError")
@@ -95,103 +92,99 @@ ui-page(title="Инспектор RAG" eyebrow="Песочница пайпла�
     ui-empty-state(v-if="isLoading" kind="loading" title="Выполнение запроса…")
 
     template(v-else-if="result")
-      div(class="grid grid-cols-1 md:grid-cols-12 gap-4")
-        div(class="md:col-span-5 space-y-4 min-w-0")
-          ui-box(title="Ответ модели" eyebrow="Генерация")
-            div(class="admin-sage-card pre-wrap-anywhere text-sm leading-relaxed") {{ result.answer || "—" }}
+      ui-box(title="Ответ модели")
+        div(class="pre-wrap-anywhere text-sm text-gray-800 dark:text-gray-200 leading-relaxed") {{ result.answer || "—" }}
 
-          ui-box(title="Параметры поиска" eyebrow="Конфигурация")
-            div(class="grid grid-cols-2 gap-2.5 text-sm")
-              div(class="admin-sage-card p-3")
-                div(class="text-xs admin-muted") Режим
-                div(class="admin-mono-code text-sm mt-0.5") {{ result.settings.mode }}
-              div(class="admin-sage-card p-3")
-                div(class="text-xs admin-muted") chunk_top_k
-                div(class="font-semibold mt-0.5") {{ result.settings.chunk_top_k ?? "—" }}
-              div(class="admin-sage-card p-3")
-                div(class="text-xs admin-muted") top_k
-                div(class="font-semibold mt-0.5") {{ result.settings.top_k ?? "—" }}
-              div(class="admin-sage-card p-3")
-                div(class="text-xs admin-muted") enable_rerank
-                div(class="font-semibold mt-0.5") {{ result.settings.enable_rerank === null ? "—" : (result.settings.enable_rerank ? "да" : "нет") }}
-              div(class="admin-sage-card p-3 col-span-2")
-                div(class="text-xs admin-muted") min_rerank_score
-                div(class="font-semibold mt-0.5") {{ result.settings.min_rerank_score ?? "—" }}
+      ui-box(title="Параметры поиска")
+        div(class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm")
+          div(class="admin-detail p-3")
+            div(class="text-xs text-gray-500") Режим
+            div(class="font-medium") {{ result.settings.mode }}
+          div(class="admin-detail p-3")
+            div(class="text-xs text-gray-500") chunk_top_k
+            div(class="font-medium") {{ result.settings.chunk_top_k ?? "—" }}
+          div(class="admin-detail p-3")
+            div(class="text-xs text-gray-500") top_k
+            div(class="font-medium") {{ result.settings.top_k ?? "—" }}
+          div(class="admin-detail p-3")
+            div(class="text-xs text-gray-500") enable_rerank
+            div(class="font-medium") {{ result.settings.enable_rerank === null ? "—" : (result.settings.enable_rerank ? "да" : "нет") }}
+          div(class="admin-detail p-3")
+            div(class="text-xs text-gray-500") min_rerank_score
+            div(class="font-medium") {{ result.settings.min_rerank_score ?? "—" }}
 
-          ui-box(:title="`Сущности (${result.entities.length})`" eyebrow="Граф знаний")
-            ui-empty-state(v-if="!result.entities.length" kind="no-results" title="Сущности не найдены")
-            div(v-else class="space-y-2.5")
-              div(
-                v-for="(entity, idx) in result.entities"
-                :key="idx"
-                class="admin-sage-card space-y-1"
-              )
-                div(class="flex items-center gap-2 flex-wrap")
-                  span(class="text-sm font-bold break-anywhere") {{ entity.name }}
-                  span(v-if="entity.type" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold admin-pill-brand") {{ entity.type }}
-                p(v-if="entity.description" class="text-xs admin-muted break-anywhere leading-relaxed") {{ entity.description }}
+      ui-box(:title="`Найденные чанки (${result.chunks.length})`")
+        ui-empty-state(v-if="!result.chunks.length" kind="no-results" title="Чанки не найдены")
+        div(v-else class="space-y-2")
+          details(
+            v-for="chunk in result.chunks"
+            :key="chunk.index"
+            class="border-b border-default overflow-hidden"
+          )
+            summary(class="cursor-pointer select-none px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50")
+              div(class="flex items-center justify-between gap-3 flex-wrap")
+                div(class="flex items-center gap-2 min-w-0")
+                  u-badge(color="neutral" variant="subtle" size="xs") №{{ chunk.index }}
+                  a(
+                    v-if="chunk.source_url"
+                    :href="chunk.source_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-sm text-primary-600 hover:underline break-anywhere min-w-0"
+                    :title="chunk.source_url"
+                    @click.stop
+                  ) {{ chunk.source_url }}
+                  span(v-else class="text-sm text-gray-700 dark:text-gray-300 break-anywhere min-w-0" :title="getChunkLabel(chunk)") {{ getChunkLabel(chunk) }}
+                u-badge(color="primary" variant="subtle" size="xs") rerank: {{ formatScore(chunk.rerank_score) }}
+            div(class="px-4 pb-4 pt-1 border-t border-gray-100 dark:border-gray-800")
+              div(v-if="chunk.file_path" class="text-[11px] text-gray-400 mb-2 break-anywhere") {{ chunk.file_path }}
+              div(class="pre-wrap-anywhere text-sm text-gray-700 dark:text-gray-300") {{ chunk.content }}
 
-        div(class="md:col-span-7 space-y-4 min-w-0")
-          ui-box(:title="`Найденные чанки (${result.chunks.length})`" eyebrow="Индексированные фрагменты (чанки)")
-            ui-empty-state(v-if="!result.chunks.length" kind="no-results" title="Чанки не найдены")
-            div(v-else class="space-y-2.5")
-              details(
-                v-for="chunk in result.chunks"
-                :key="chunk.index"
-                class="admin-sage-card p-0 overflow-hidden"
-              )
-                summary(class="cursor-pointer select-none p-4")
-                  div(class="flex items-center justify-between gap-2 flex-wrap")
-                    div(class="flex items-center gap-2 min-w-0")
-                      span(class="admin-mono-code text-[11px] shrink-0") {{ formatChunkId(chunk.index) }}
-                      a(
-                        v-if="chunk.source_url"
-                        :href="chunk.source_url"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-xs font-semibold hover:underline break-anywhere min-w-0"
-                        :title="chunk.source_url"
-                        @click.stop
-                      ) {{ chunk.source_url }}
-                      span(v-else class="text-xs font-semibold break-anywhere min-w-0" :title="getChunkLabel(chunk)") {{ getChunkLabel(chunk) }}
-                    span(class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold admin-pill-brand shrink-0") score {{ formatScore(chunk.rerank_score) }}
-                div(class="px-4 pb-4 pt-3 border-t border-default space-y-2")
-                  div(v-if="chunk.file_path" class="admin-mono-code text-[11px] break-anywhere") {{ chunk.file_path }}
-                  div(class="pre-wrap-anywhere text-xs sm:text-sm leading-relaxed") {{ chunk.content }}
+      ui-box(:title="`Сущности (${result.entities.length})`")
+        ui-empty-state(v-if="!result.entities.length" kind="no-results" title="Сущности не найдены")
+        div(v-else class="space-y-2")
+          div(
+            v-for="(entity, idx) in result.entities"
+            :key="idx"
+            class="border-b border-default px-4 py-3"
+          )
+            div(class="flex items-center gap-2 flex-wrap")
+              span(class="text-sm font-semibold text-gray-900 dark:text-white break-anywhere") {{ entity.name }}
+              u-badge(v-if="entity.type" color="neutral" variant="subtle" size="xs") {{ entity.type }}
+            p(v-if="entity.description" class="text-xs text-gray-500 mt-1 break-anywhere") {{ entity.description }}
 
-          ui-box(:title="`Связи (${result.relations.length})`" eyebrow="Связи графа")
-            ui-empty-state(v-if="!result.relations.length" kind="no-results" title="Связи не найдены")
-            div(v-else class="space-y-2.5")
-              div(
-                v-for="(relation, idx) in result.relations"
-                :key="idx"
-                class="admin-sage-card space-y-1"
-              )
-                div(class="flex items-center gap-2 text-sm font-semibold flex-wrap")
-                  span(class="break-anywhere") {{ relation.source ?? "—" }}
-                  u-icon(name="i-heroicons-arrow-right" class="admin-muted shrink-0")
-                  span(class="break-anywhere") {{ relation.target ?? "—" }}
-                p(v-if="relation.description" class="text-xs admin-muted break-anywhere leading-relaxed") {{ relation.description }}
+      ui-box(:title="`Связи (${result.relations.length})`")
+        ui-empty-state(v-if="!result.relations.length" kind="no-results" title="Связи не найдены")
+        div(v-else class="space-y-2")
+          div(
+            v-for="(relation, idx) in result.relations"
+            :key="idx"
+            class="border-b border-default px-4 py-3"
+          )
+            div(class="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white flex-wrap")
+              span(class="break-anywhere") {{ relation.source ?? "—" }}
+              u-icon(name="i-heroicons-arrow-right" class="text-gray-400 shrink-0")
+              span(class="break-anywhere") {{ relation.target ?? "—" }}
+            p(v-if="relation.description" class="text-xs text-gray-500 mt-1 break-anywhere") {{ relation.description }}
 
-          ui-box(:title="`Источники ответа (${result.sources.length})`" eyebrow="Источники")
-            ui-empty-state(v-if="!result.sources.length" kind="no-results" title="Источники не найдены")
-            div(v-else class="space-y-2.5")
-              div(
-                v-for="(source, idx) in result.sources"
-                :key="idx"
-                class="admin-sage-card space-y-1"
-              )
-                a(
-                  :href="source.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-sm font-bold hover:underline break-anywhere block"
-                  :title="source.url"
-                ) {{ source.title || source.url }}
-                div(class="admin-mono-code text-[11px] break-anywhere") {{ source.url }}
-                p(v-if="source.snippet" class="text-xs admin-muted break-anywhere leading-relaxed") {{ source.snippet }}
-
+      ui-box(:title="`Источники ответа (${result.sources.length})`")
+        ui-empty-state(v-if="!result.sources.length" kind="no-results" title="Источники не найдены")
+        div(v-else class="space-y-2")
+          div(
+            v-for="(source, idx) in result.sources"
+            :key="idx"
+            class="border-b border-default px-4 py-3"
+          )
+            a(
+              :href="source.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm font-semibold text-primary-600 hover:underline break-anywhere"
+              :title="source.url"
+            ) {{ source.title || source.url }}
+            div(class="text-[11px] text-gray-400 break-anywhere mt-0.5") {{ source.url }}
+            p(v-if="source.snippet" class="text-xs text-gray-500 mt-1 break-anywhere") {{ source.snippet }}
       details(class="admin-panel")
-        summary(class="cursor-pointer text-sm font-semibold") Полный ответ диагностики
+        summary(class="cursor-pointer text-sm") Полный ответ диагностики
         pre(class="mt-3 text-xs pre-wrap-anywhere") {{ JSON.stringify(result, null, 2) }}
 </template>

@@ -1,4 +1,4 @@
 <template lang="pug">
-ui-page(title="Сообщения" eyebrow="Журнал диалогов")
+ui-page(title="Сообщения")
   messages-message-list
 </template>

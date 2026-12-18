@@ -1,7 +1,7 @@
 <template lang="pug">
-ui-page(title="Статистика" eyebrow="Аналитика кампании")
+ui-page(title="Статистика")
   template(#actions)
-    nuxt-link(to="/gaps" class="text-sm font-medium underline underline-offset-4 hover:opacity-80" style="color: var(--admin-primary)") Отчёт о пробелах →
+    nuxt-link(to="/gaps" class="text-sm underline") Отчёт о пробелах u2192
   div(class="grid grid-cols-1 lg:grid-cols-2 gap-4")
     request-block
     token-block

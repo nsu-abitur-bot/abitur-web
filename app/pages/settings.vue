@@ -12,7 +12,7 @@ const title = computed(() => sections.value.find(item => item.value === section.
 </script>
 
 <template lang="pug">
-ui-page(:title="title" eyebrow="Настройки системы")
+ui-page(:title="title")
   settings-instance-settings(v-show="section === 'connections'" v-if="isSuperadmin")
 
   div(v-if="isSuperadmin && section === 'team'" class="space-y-5 min-w-0")

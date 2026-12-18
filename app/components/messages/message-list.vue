@@ -92,7 +92,6 @@ type BadgeColor = "primary" | "info" | "success" | "warning" | "error" | "neutra
 const messengerMeta: Record<string, { label: string, color: BadgeColor }> = {
   tg: { label: "Telegram", color: "info" },
   telegram: { label: "Telegram", color: "info" },
-  max: { label: "MAX", color: "primary" },
   vk: { label: "VK", color: "primary" },
   whatsapp: { label: "WhatsApp", color: "success" },
   web: { label: "Web", color: "neutral" },
@@ -106,6 +105,7 @@ const getMessengerMeta = (value?: string | null) => {
 }
 
 const getMessengerLabel = (value?: string | null) => getMessengerMeta(value)?.label ?? "—"
+const getMessengerColor = (value?: string | null) => getMessengerMeta(value)?.color ?? "neutral"
 
 const selectedSessionId = ref<string | null>(null)
 const isLogsOpen = ref(false)
@@ -176,45 +176,14 @@ const exportToCsv = async () => {
 
 <template lang="pug">
 div(class="space-y-4 min-w-0")
-  section.admin-panel
-    div(class="flex flex-wrap items-center justify-between gap-3 mb-4")
-      div
-        p.admin-eyebrow История обращений
-        h2(class="text-lg font-bold tracking-[-0.03em] mt-0.5") Сообщения (TG + MAX)
-      div(class="messages-actions")
-        u-button(
-          icon="i-lucide-refresh-cw"
-          color="neutral"
-          variant="soft"
-          class="rounded-full"
-          aria-label="Обновить"
-          title="Обновить"
-          :loading="status === 'pending'"
-          @click="() => refresh()"
-        )
-        u-button(
-          icon="i-lucide-download"
-          color="neutral"
-          variant="outline"
-          class="rounded-full"
-          aria-label="Экспорт в CSV"
-          title="Экспорт в CSV"
-          :loading="isExporting"
-          :disabled="!total || status === 'pending'"
-          @click="exportToCsv"
-        ) Экспорт CSV
-        u-button(
-          v-if="isExporting"
-          icon="i-lucide-x"
-          color="neutral"
-          variant="ghost"
-          class="rounded-full"
-          aria-label="Отменить экспорт"
-          @click="exportController?.abort()"
-        )
+  ui-box
     div(class="messages-toolbar")
       u-input(v-model="search" icon="i-lucide-search" placeholder="Поиск сообщений" :maxlength="500" aria-label="Поиск сообщений" class="messages-search")
       u-select(v-model="channel" :items="channels" aria-label="Канал" class="messages-channel")
+      div(class="messages-actions")
+        u-button(icon="i-lucide-refresh-cw" color="neutral" variant="ghost" aria-label="Обновить" title="Обновить" :loading="status === 'pending'" @click="() => refresh()")
+        u-button(icon="i-lucide-download" color="neutral" variant="ghost" aria-label="Экспорт в CSV" title="Экспорт в CSV" :loading="isExporting" :disabled="!total || status === 'pending'" @click="exportToCsv")
+        u-button(v-if="isExporting" icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Отменить экспорт" @click="exportController?.abort()")
     div(class="messages-filters")
       u-form-field(label="От" class="messages-date")
         u-input-date(ref="fromDateInput" v-model="fromDate" class="w-full")
@@ -244,27 +213,29 @@ div(class="space-y-4 min-w-0")
     div(v-else class="admin-table-wrap")
       u-table(:data="items" :columns="columns" class="w-full messages-table admin-table")
         template(#created_at-cell="{ row }")
-          span(class="text-xs admin-muted tabular-nums whitespace-nowrap") {{ formatDate(row.original.created_at) }}
+          span(class="text-sm text-gray-500 whitespace-nowrap") {{ formatDate(row.original.created_at) }}
 
         template(#user-cell="{ row }")
           div(class="flex flex-col text-sm min-w-0")
-            span(v-if="row.original.username" class="font-medium text-[var(--admin-ink)] break-anywhere") @{{ row.original.username }}
-            span(v-else class="italic admin-muted") Без имени пользователя
-            span(class="text-xs admin-muted tabular-nums break-anywhere") ID: {{ row.original.user_id }}
+            span(v-if="row.original.username" class="font-medium text-gray-900 dark:text-gray-100 break-anywhere") @{{ row.original.username }}
+            span(v-else class="italic text-gray-400") Без имени пользователя
+            span(class="text-xs text-gray-500 break-anywhere") ID: {{ row.original.user_id }}
 
         template(#messenger-cell="{ row }")
-          span(
+          u-badge(
             v-if="getMessengerMeta(row.original.messenger)"
-            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--admin-rule)] bg-[var(--admin-canvas)] text-[var(--admin-ink)] whitespace-nowrap"
+            :color="getMessengerColor(row.original.messenger)"
+            variant="subtle"
+            size="sm"
           ) {{ getMessengerLabel(row.original.messenger) }}
-          span(v-else class="text-xs admin-muted") —
+          span(v-else class="text-xs text-gray-400") —
 
         template(#user_text-cell="{ row }")
-          div(class="whitespace-normal leading-relaxed break-anywhere font-medium text-[var(--admin-ink)]")
-            span {{ row.original.user_text }}
+          div(class="whitespace-normal leading-relaxed break-anywhere")
+            span(class="text-gray-900 dark:text-gray-100") {{ row.original.user_text }}
 
         template(#bot_response-cell="{ row }")
-          div(class="whitespace-normal leading-relaxed admin-muted break-anywhere")
+          div(class="whitespace-normal leading-relaxed text-gray-600 dark:text-gray-400 break-anywhere")
             span {{ row.original.bot_response }}
 
         template(#actions-cell="{ row }")
@@ -273,9 +244,7 @@ div(class="space-y-4 min-w-0")
             color="neutral"
             variant="ghost"
             size="sm"
-            class="rounded-xl"
             title="Логи"
-            aria-label="Логи"
             @click="openLogs(row.original.session_id)"
           )
 
