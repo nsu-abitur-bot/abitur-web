@@ -1,6 +1,8 @@
 import type { BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "@playwright/test"
 
+import rateLimits from "./fixtures/rate-limits.json" with { type: "json" }
+
 const cookie = { name: "abitur-token", value: "e2e-session", domain: "127.0.0.1", path: "/" }
 
 async function mockSettings(context: BrowserContext, role = "superadmin") {
@@ -58,7 +60,7 @@ async function mockSettings(context: BrowserContext, role = "superadmin") {
       "/api/v1/university": { profile: "custom", short_name: "Тестовый вуз", full_name: "Тестовый университет", assistant_name: "Помощник", logo_url: "", website: "", email: "", phone: "", address: "" },
       "/api/v1/settings/crag": { enabled: true, relevance_threshold: 0.5, min_chunks: 2, allow_refine: true, use_faculty_table: true, max_graded_chunks: 12 },
       "/api/v1/settings/faq": { similarity_threshold: 0.95 },
-      "/api/v1/settings/rate-limit": { system_requests_per_day: 10000, user_requests_per_day: 100 },
+      ...rateLimits,
       "/api/v1/topics/": { topics: [] },
       "/api/v1/logs/request-stats": { buckets: [{ period: "2026-10-30T09:00:00Z", count: 14 }] },
       "/api/v1/logs/token-stats": { total: 1000, buckets: [{ period: "2026-10-30T09:00:00Z", tokens: 1000 }] },

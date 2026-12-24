@@ -73,7 +73,7 @@ const title = computed(() => sections.value.find(item => item.value === section.
         <div class="eyebrow c-brand">
           ЛИМИТЫ НАГРУЗКИ
         </div>
-        <settings-rate-limit-settings />
+        <settings-rate-limit-settings :active="section === 'rules'" />
       </div>
       <div class="j-card p-5 space-y-3">
         <div class="eyebrow c-brand">

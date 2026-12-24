@@ -1332,10 +1332,30 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    /** Получить настройки дневных лимитов запросов */
+    /** Получить лимиты вопросов и токенов */
     get: operations["get_rate_limit_settings_api_v1_settings_rate_limit_get"]
-    /** Обновить настройки дневных лимитов запросов */
+    /** Обновить лимиты вопросов и токенов */
     put: operations["update_rate_limit_settings_api_v1_settings_rate_limit_put"]
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  "/api/v1/settings/rate-limit/usage": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Получить общий расход и резервы за текущие сутки UTC
+     * @description Вопросы учитываются сразу. Неподтверждённые токены остаются в резерве.
+     */
+    get: operations["get_rate_limit_usage_api_v1_settings_rate_limit_usage_get"]
+    put?: never
     post?: never
     delete?: never
     options?: never
@@ -3041,31 +3061,72 @@ export interface components {
     }
     /**
      * RateLimitSettings
-     * @description Настройки дневных лимитов запросов.
+     * @description Действующие лимиты экземпляра. Суточный расход сбрасывается в 00:00 UTC.
      */
     RateLimitSettings: {
-      /**
-       * System Requests Per Day
-       * @description Количество запросов в день для всей системы
-       * @default 10000
-       */
+      /** System Requests Per Day */
       system_requests_per_day: number
-      /**
-       * User Requests Per Day
-       * @description Количество запросов в день для одного пользователя
-       * @default 100
-       */
+      /** User Requests Per Day */
       user_requests_per_day: number
+      /** User Requests Per Minute */
+      user_requests_per_minute: number
+      /** Input Tokens Per Day */
+      input_tokens_per_day: number
+      /** Output Tokens Per Day */
+      output_tokens_per_day: number
+      /** Embedding Tokens Per Day */
+      embedding_tokens_per_day: number
     }
     /**
      * RateLimitSettingsUpdate
-     * @description Обновление дневных лимитов запросов.
+     * @description Пропущенные поля сохраняют прежние значения. Минутное окно скользящее.
      */
     RateLimitSettingsUpdate: {
       /** System Requests Per Day */
       system_requests_per_day: number
       /** User Requests Per Day */
       user_requests_per_day: number
+      /** User Requests Per Minute */
+      user_requests_per_minute?: number
+      /** Input Tokens Per Day */
+      input_tokens_per_day?: number
+      /** Output Tokens Per Day */
+      output_tokens_per_day?: number
+      /** Embedding Tokens Per Day */
+      embedding_tokens_per_day?: number
+    }
+    /** RateLimitUsage */
+    RateLimitUsage: {
+      /**
+       * Date
+       * Format: date
+       */
+      date: string
+      /**
+       * As Of
+       * Format: date-time
+       */
+      as_of: string
+      /**
+       * Resets At
+       * Format: date-time
+       */
+      resets_at: string
+      requests: components["schemas"]["UsageCounter"]
+      input_tokens: components["schemas"]["UsageCounter"]
+      output_tokens: components["schemas"]["UsageCounter"]
+      embedding_tokens: components["schemas"]["UsageCounter"]
+    }
+    /** UsageCounter */
+    UsageCounter: {
+      /** Limit */
+      limit: number
+      /** Used */
+      used: number
+      /** Reserved */
+      reserved: number
+      /** Remaining */
+      remaining: number
     }
     /** RegisterRequest */
     RegisterRequest: {
@@ -5976,6 +6037,27 @@ export interface operations {
           "application/json": components["schemas"]["RateLimitSettings"]
         }
       }
+      /** @description Требуется авторизация */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Требуются права администратора */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Не удалось получить или сохранить данные лимитов */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
     }
   }
   update_rate_limit_settings_api_v1_settings_rate_limit_put: {
@@ -6000,6 +6082,20 @@ export interface operations {
           "application/json": components["schemas"]["RateLimitSettings"]
         }
       }
+      /** @description Требуется авторизация */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Требуются права администратора */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
       /** @description Validation Error */
       422: {
         headers: {
@@ -6008,6 +6104,54 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"]
         }
+      }
+      /** @description Не удалось получить или сохранить данные лимитов */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  get_rate_limit_usage_api_v1_settings_rate_limit_usage_get: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["RateLimitUsage"]
+        }
+      }
+      /** @description Требуется авторизация */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Требуются права администратора */
+      403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Не удалось получить или сохранить данные лимитов */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }

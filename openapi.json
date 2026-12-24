@@ -4021,7 +4021,7 @@
         "tags": [
           "settings"
         ],
-        "summary": "Получить настройки дневных лимитов запросов",
+        "summary": "Получить лимиты вопросов и токенов",
         "operationId": "get_rate_limit_settings_api_v1_settings_rate_limit_get",
         "responses": {
           "200": {
@@ -4033,6 +4033,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Требуются права администратора"
+          },
+          "503": {
+            "description": "Не удалось получить или сохранить данные лимитов"
           }
         },
         "security": [
@@ -4045,7 +4054,7 @@
         "tags": [
           "settings"
         ],
-        "summary": "Обновить настройки дневных лимитов запросов",
+        "summary": "Обновить лимиты вопросов и токенов",
         "operationId": "update_rate_limit_settings_api_v1_settings_rate_limit_put",
         "requestBody": {
           "content": {
@@ -4068,6 +4077,15 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Требуются права администратора"
+          },
+          "503": {
+            "description": "Не удалось получить или сохранить данные лимитов"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -4077,6 +4095,42 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/rate-limit/usage": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Получить общий расход и резервы за текущие сутки UTC",
+        "description": "Вопросы учитываются сразу. Неподтверждённые токены остаются в резерве.",
+        "operationId": "get_rate_limit_usage_api_v1_settings_rate_limit_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitUsage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Требуются права администратора"
+          },
+          "503": {
+            "description": "Не удалось получить или сохранить данные лимитов"
           }
         },
         "security": [
@@ -7970,22 +8024,50 @@
             "type": "integer",
             "maximum": 10000000.0,
             "minimum": 1.0,
-            "title": "System Requests Per Day",
-            "description": "Количество запросов в день для всей системы",
-            "default": 10000
+            "title": "System Requests Per Day"
           },
           "user_requests_per_day": {
             "type": "integer",
             "maximum": 100000.0,
             "minimum": 1.0,
-            "title": "User Requests Per Day",
-            "description": "Количество запросов в день для одного пользователя",
-            "default": 100
+            "title": "User Requests Per Day"
+          },
+          "user_requests_per_minute": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "User Requests Per Minute"
+          },
+          "input_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Tokens Per Day"
+          },
+          "output_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Output Tokens Per Day"
+          },
+          "embedding_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Embedding Tokens Per Day"
           }
         },
         "type": "object",
+        "required": [
+          "system_requests_per_day",
+          "user_requests_per_day",
+          "user_requests_per_minute",
+          "input_tokens_per_day",
+          "output_tokens_per_day",
+          "embedding_tokens_per_day"
+        ],
         "title": "RateLimitSettings",
-        "description": "Настройки дневных лимитов запросов."
+        "description": "Действующие лимиты экземпляра. Суточный расход сбрасывается в 00:00 UTC."
       },
       "RateLimitSettingsUpdate": {
         "properties": {
@@ -8000,6 +8082,30 @@
             "maximum": 100000.0,
             "minimum": 1.0,
             "title": "User Requests Per Day"
+          },
+          "user_requests_per_minute": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "User Requests Per Minute"
+          },
+          "input_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Input Tokens Per Day"
+          },
+          "output_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Output Tokens Per Day"
+          },
+          "embedding_tokens_per_day": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Embedding Tokens Per Day"
           }
         },
         "type": "object",
@@ -8008,7 +8114,77 @@
           "user_requests_per_day"
         ],
         "title": "RateLimitSettingsUpdate",
-        "description": "Обновление дневных лимитов запросов."
+        "description": "Пропущенные поля сохраняют прежние значения. Минутное окно скользящее."
+      },
+      "RateLimitUsage": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Resets At"
+          },
+          "requests": {
+            "$ref": "#/components/schemas/UsageCounter"
+          },
+          "input_tokens": {
+            "$ref": "#/components/schemas/UsageCounter"
+          },
+          "output_tokens": {
+            "$ref": "#/components/schemas/UsageCounter"
+          },
+          "embedding_tokens": {
+            "$ref": "#/components/schemas/UsageCounter"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "as_of",
+          "resets_at",
+          "requests",
+          "input_tokens",
+          "output_tokens",
+          "embedding_tokens"
+        ],
+        "title": "RateLimitUsage"
+      },
+      "UsageCounter": {
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limit",
+          "used",
+          "reserved",
+          "remaining"
+        ],
+        "title": "UsageCounter"
       },
       "RegisterRequest": {
         "properties": {

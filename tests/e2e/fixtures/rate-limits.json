@@ -1,0 +1,39 @@
+{
+  "/api/v1/settings/rate-limit": {
+    "system_requests_per_day": 100,
+    "user_requests_per_day": 7,
+    "user_requests_per_minute": 3,
+    "input_tokens_per_day": 400000,
+    "output_tokens_per_day": 20000,
+    "embedding_tokens_per_day": 20000
+  },
+  "/api/v1/settings/rate-limit/usage": {
+    "date": "2026-12-24",
+    "as_of": "2026-12-24T10:15:00Z",
+    "resets_at": "2026-12-25T00:00:00Z",
+    "requests": {
+      "limit": 100,
+      "used": 79,
+      "reserved": 0,
+      "remaining": 21
+    },
+    "input_tokens": {
+      "limit": 400000,
+      "used": 300000,
+      "reserved": 20000,
+      "remaining": 80000
+    },
+    "output_tokens": {
+      "limit": 20000,
+      "used": 9000,
+      "reserved": 1000,
+      "remaining": 10000
+    },
+    "embedding_tokens": {
+      "limit": 20000,
+      "used": 19000,
+      "reserved": 1000,
+      "remaining": 0
+    }
+  }
+}
