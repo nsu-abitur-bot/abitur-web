@@ -1,92 +1,125 @@
 <script setup lang="ts">
-import type { RateLimitSettingsUpdate } from "~/services/rate-limits"
-import {
-  getRateLimitSettings,
+import type { RateLimitSettings } from "~/services/rate-limits"
+import { getRateLimitSettings, updateRateLimitSettings } from "~/services/rate-limits"
+import type { LimitDraft } from "~/utils/rate-limits"
+import { limitGroups, validateLimits } from "~/utils/rate-limits"
 
-  updateRateLimitSettings,
-} from "~/services/rate-limits"
-
+const props = defineProps<{ active: boolean }>()
 const toast = useToast()
-const isSaving = ref(false)
+const draft = ref<LimitDraft>()
+const loading = ref(false)
+const saving = ref(false)
+const loadError = ref("")
+const saveError = ref("")
+const revision = ref(0)
+const validation = computed(() => draft.value && validateLimits(draft.value))
 
-const state = reactive<RateLimitSettingsUpdate>({
-  system_requests_per_day: 10000,
-  user_requests_per_day: 100,
-})
-
-const { data, status, error, refresh } = await useAsyncData("rate-limit-settings", getRateLimitSettings)
-
-watch(data, (settings) => {
-  if (!settings) {
-    return
+function applySettings(settings: RateLimitSettings) {
+  const values = {} as LimitDraft
+  for (const { fields } of limitGroups) {
+    for (const { key } of fields) {
+      values[key] = String(settings[key])
+    }
   }
-
-  state.system_requests_per_day = settings.system_requests_per_day ?? 10000
-  state.user_requests_per_day = settings.user_requests_per_day ?? 100
-}, { immediate: true })
-
-const normalizePositiveInt = (value: number, min: number, max: number) => {
-  const normalized = Math.trunc(Number(value))
-  if (!Number.isFinite(normalized)) {
-    return min
-  }
-  return Math.min(max, Math.max(min, normalized))
+  draft.value = values
 }
 
-const onSubmit = async () => {
-  if (!data.value) {
+function errorMessage(error: unknown, fallback: string) {
+  const status = (error as { statusCode?: number }).statusCode
+  if (status === 403) {
+    return "Для работы с лимитами нужны права администратора."
+  }
+  if (status === 422) {
+    return "Сервер отклонил значения. Проверьте лимиты."
+  }
+  return fallback
+}
+
+async function loadSettings() {
+  if (loading.value || draft.value) {
     return
   }
-  isSaving.value = true
+  loading.value = true
+  loadError.value = ""
   try {
-    const updated = await updateRateLimitSettings({
-      system_requests_per_day: normalizePositiveInt(state.system_requests_per_day, 1, 10000000),
-      user_requests_per_day: normalizePositiveInt(state.user_requests_per_day, 1, 100000),
-    })
-
-    data.value = updated
-    toast.add({ title: "Лимиты сохранены", color: "success" })
-  } catch {
-    toast.add({
-      title: "Ошибка",
-      description: "Не удалось сохранить лимиты",
-      color: "error",
-    })
+    applySettings(await getRateLimitSettings())
+  } catch (error) {
+    loadError.value = errorMessage(error, "Не удалось загрузить настройки.")
   } finally {
-    isSaving.value = false
+    loading.value = false
+  }
+}
+
+watch(() => props.active, (active) => {
+  if (active) {
+    void loadSettings()
+  }
+}, { immediate: true })
+
+async function onSubmit() {
+  const payload = validation.value?.payload
+  if (!payload || saving.value) {
+    return
+  }
+  saving.value = true
+  saveError.value = ""
+  try {
+    applySettings(await updateRateLimitSettings(payload))
+    revision.value++
+    toast.add({ title: "Лимиты сохранены", color: "success" })
+  } catch (error) {
+    saveError.value = errorMessage(error, "Не удалось сохранить лимиты. Повторите попытку.")
+  } finally {
+    saving.value = false
   }
 }
 </script>
 
-<template lang="pug">
-section(class="admin-panel p-6")
-  h2(class="text-base font-semibold mb-5") Ограничения запросов
-  ui-empty-state(v-if="status === 'pending' && !data" kind="loading" title="Загрузка лимитов…")
+<template>
+  <section class="admin-panel space-y-5" aria-label="Лимиты вопросов и токенов">
+    <ui-empty-state v-if="loading" kind="loading" title="Загрузка лимитов…" />
+    <ui-empty-state v-else-if="loadError" kind="error" :title="loadError">
+      <u-button color="neutral" variant="outline" @click="loadSettings">
+        Повторить
+      </u-button>
+    </ui-empty-state>
 
-  ui-empty-state(v-else-if="error && !data" kind="error" title="Не удалось загрузить настройки.")
-    u-button(color="neutral" variant="outline" @click="refresh()") Повторить
+    <form v-else-if="draft" class="space-y-5" @submit.prevent="onSubmit">
+      <fieldset v-for="group in limitGroups" :key="group.label" class="min-w-0" :disabled="saving">
+        <legend class="mb-3 text-base font-semibold c-ink">
+          {{ group.label }}
+        </legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <u-form-field
+            v-for="field in group.fields"
+            :key="field.key"
+            :name="field.key"
+            :label="field.label"
+            :error="validation?.errors[field.key]"
+          >
+            <u-input
+              v-model="draft[field.key]"
+              :name="field.key"
+              inputmode="numeric"
+              class="w-full"
+              @update:model-value="saveError = ''"
+            />
+          </u-form-field>
+        </div>
+      </fieldset>
+      <p v-if="saveError" role="alert" class="text-sm text-error">
+        {{ saveError }}
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <u-button type="submit" :loading="saving" :disabled="!validation?.payload || saving">
+          Сохранить лимиты
+        </u-button>
+        <p class="text-sm admin-muted">
+          После сохранения расход и резервы не обнуляются.
+        </p>
+      </div>
+    </form>
 
-  u-form(v-if="data" :state="state" class="space-y-5" @submit="onSubmit")
-    div(class="admin-form-grid")
-      u-form-field(label="Вся система · запросов в день" name="system_requests_per_day")
-        u-input(
-          v-model.number="state.system_requests_per_day"
-          type="number"
-          min="1"
-          max="10000000"
-          class="w-full"
-        )
-
-      u-form-field(label="Один пользователь · запросов в день" name="user_requests_per_day")
-        u-input(
-          v-model.number="state.user_requests_per_day"
-          type="number"
-          min="1"
-          max="100000"
-          class="w-full"
-        )
-
-    div(class="flex flex-wrap items-center gap-3")
-      u-button(type="submit" color="primary" :loading="isSaving") Сохранить
-      span(class="text-xs admin-muted") За календарный день.
+    <settings-rate-limit-usage v-if="active" :key="revision" />
+  </section>
 </template>

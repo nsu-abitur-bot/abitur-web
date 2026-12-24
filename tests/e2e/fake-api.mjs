@@ -1,6 +1,8 @@
 import { Buffer } from "node:buffer"
 import { createServer } from "node:http"
 
+import rateLimits from "./fixtures/rate-limits.json" with { type: "json" }
+
 // Deliberately local, stateless fixtures. Unknown endpoints fail closed.
 let publicProfile = "nsu"
 let brandingFixture
@@ -85,6 +87,7 @@ const server = createServer(async (req, res) => {
     return
   }
   const fixtures = {
+    ...rateLimits,
     "/api/v1/university": { profile: "custom", short_name: "Тестовый вуз", full_name: "Тестовый университет", assistant_name: "Помощник", logo_url: "", website: "", email: "", phone: "", address: "" },
     "/api/v1/auth/me": { id: 1, username: "e2e-admin", role: "superadmin", is_active: true },
     "/api/v1/rag/docs": { documents: [{ id: "e2e-document", title: "Локальный тестовый источник", status: "indexed", lightrag_status: "processed", url: "https://example.invalid/admissions", chunks_count: 3, created_at: "2026-10-01T00:00:00Z" }], total: 1, total_all: 1, has_pending: false },

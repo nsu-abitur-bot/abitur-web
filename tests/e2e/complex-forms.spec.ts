@@ -4,6 +4,7 @@ import process from "node:process"
 import { expect, test } from "@playwright/test"
 
 import instance from "./fixtures/instance-settings.json" with { type: "json" }
+import rateLimits from "./fixtures/rate-limits.json" with { type: "json" }
 
 for (const width of [1399, 1049, 390]) {
   for (const theme of ["light", "dark"]) {
@@ -29,7 +30,7 @@ for (const width of [1399, 1049, 390]) {
           "/api/v1/settings/instance": instance,
           "/api/v1/settings/crag": { enabled: true, relevance_threshold: 0.5, min_chunks: 2, allow_refine: true, use_faculty_table: true, max_graded_chunks: 12 },
           "/api/v1/settings/faq": { similarity_threshold: 0.95 },
-          "/api/v1/settings/rate-limit": { system_requests_per_day: 10000, user_requests_per_day: 100 },
+          ...rateLimits,
           "/api/v1/topics/": { topics: [] },
         }
         return route.fulfill({ headers, json: fixtures[path] ?? {} })
